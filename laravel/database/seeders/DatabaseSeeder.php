@@ -25,12 +25,12 @@ class DatabaseSeeder extends Seeder
         ], ['slug'], ['name']);
 
         foreach ([
-            ['name' => 'Campus', 'slug' => 'campus', 'description' => 'News and stories from around campus.'],
-            ['name' => 'News', 'slug' => 'news', 'description' => 'The latest updates that matter to our community.'],
+            ['name' => 'Campus News', 'slug' => 'campus-news', 'description' => 'News and stories from around campus.'],
             ['name' => 'Features', 'slug' => 'features', 'description' => 'People, perspectives, and stories worth sharing.'],
-            ['name' => 'Opinion', 'slug' => 'opinion', 'description' => 'Student voices and thoughtful commentary.'],
-            ['name' => 'Arts & Culture', 'slug' => 'arts-culture', 'description' => 'Creative work and culture from our community.'],
+            ['name' => 'Opinions', 'slug' => 'opinions', 'description' => 'Student voices and thoughtful commentary.'],
             ['name' => 'Sports', 'slug' => 'sports', 'description' => 'Coverage of student athletes and campus sports.'],
+            ['name' => 'Literary', 'slug' => 'literary', 'description' => 'Poetry, fiction, and creative writing by students.'],
+            ['name' => 'Comics', 'slug' => 'comics', 'description' => 'Illustrated stories and comics from the campus community.'],
         ] as $section) {
             Section::updateOrCreate(['slug' => $section['slug']], $section);
         }

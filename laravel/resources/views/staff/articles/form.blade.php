@@ -6,7 +6,7 @@
 <section class="staff-page wrap editor-page">
     <a class="back-link" href="{{ route('staff.dashboard') }}">← Back to newsroom</a>
     <div class="staff-heading">
-        <div><span class="eyebrow">The Quill / Story editor</span><h1>{{ $article->exists ? 'Shape the story.' : 'Start a story.' }}</h1></div>
+        <div><span class="eyebrow"><h1>{{ $article->exists ? 'Shape the story.' : 'Start a story.' }}</h1></span></div>
     </div>
     <form class="editor-form" action="{{ $article->exists ? route('staff.articles.update', $article) : route('staff.articles.store') }}" method="post">
         @csrf

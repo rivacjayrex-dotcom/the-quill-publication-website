@@ -18,23 +18,25 @@
         </a>
         <div class="masthead-note">Your Blood is Our Ink</div>
     </header>
-    <nav class="site-nav">
+    <div class="site-utilities">
+        <div class="wrap utility-inner">
+            <form action="{{ route('search') }}" method="get" class="nav-search">
+                <label class="sr-only" for="nav-search">Search stories</label>
+                <input id="nav-search" name="q" value="{{ request('q') }}" placeholder="Search stories">
+                <button aria-label="Search">⌕</button>
+            </form>
+            <a class="staff-link" href="{{ auth()->check() ? route('staff.dashboard') : route('login') }}">
+                {{ auth()->check() ? 'Newsroom' : 'Staff login' }}
+            </a>
+        </div>
+    </div>
+    <nav class="site-nav" aria-label="Main navigation">
         <div class="wrap nav-inner">
             <div class="nav-links">
                 <a href="{{ route('home') }}">Home</a>
                 @foreach ($navSections as $navSection)
                     <a href="{{ route('sections.show', $navSection) }}">{{ $navSection->name }}</a>
                 @endforeach
-            </div>
-            <div class="nav-tools">
-                <form action="{{ route('search') }}" method="get" class="nav-search">
-                    <label class="sr-only" for="nav-search">Search stories</label>
-                    <input id="nav-search" name="q" value="{{ request('q') }}" placeholder="Search stories">
-                    <button aria-label="Search">⌕</button>
-                </form>
-                <a class="staff-link" href="{{ auth()->check() ? route('staff.dashboard') : route('login') }}">
-                    {{ auth()->check() ? 'Newsroom' : 'Staff login' }}
-                </a>
             </div>
         </div>
     </nav>
@@ -48,11 +50,12 @@
         <div class="wrap footer-inner">
             <div>
                 <a class="footer-brand" href="{{ route('home') }}">The Quill</a>
-                <p>The student publication of Holy Trinity College<br>of General Santos City.</p>
+                <p>thequillpublication@htcgsc.edu.ph<br>
+                The Quill Publication</p>
             </div>
             <div class="footer-right">
                 <span>Stories from our campus, told by our students.</span>
-                <span>© {{ now()->year }} The Quill</span>
+                <span>© {{ now()->year }} The Quill | Holy Trinity College of General Santos City</span>
             </div>
         </div>
     </footer>

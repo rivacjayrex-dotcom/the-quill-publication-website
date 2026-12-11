@@ -5,22 +5,19 @@
 @section('content')
 <section class="hero wrap">
     <div class="hero-copy">
-        <div class="eyebrow"><span class="eyebrow-line"></span> The student press of Holy Trinity College</div>
-        <h1>Our campus.<br><em>Our stories.</em></h1>
+        <h1>Your Blood<br><em>Is Our Ink</em></h1>
         <p>News, ideas, and the people shaping life at Holy Trinity College of General Santos City — reported by students, for everyone.</p>
         <a class="text-link" href="#latest">Explore the latest <span>↘</span></a>
     </div>
     <div class="hero-art">
         <img class="hero-art-logo" src="{{ asset('assets/quill-hero-logo.png') }}" alt="The Quill feather and circle logo">
     </div>
-    <div class="hero-index"><span>01</span> &nbsp; A student-led publication</div>
 </section>
 
 <section class="latest-section" id="latest">
     <div class="wrap">
         <div class="section-heading">
-            <div><span class="eyebrow">From the newsroom</span><h2>Latest stories</h2></div>
-            <span class="heading-aside">Curiosity, with a campus address.</span>
+            <div><span class="eyebrow">From the Quill</span><h2>Latest stories</h2></div>
         </div>
         @if ($stories->isEmpty())
             <div class="empty-stories">

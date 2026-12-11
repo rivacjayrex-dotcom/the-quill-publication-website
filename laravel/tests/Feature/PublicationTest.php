@@ -21,7 +21,7 @@ class PublicationTest extends TestCase
             'password' => 'a-unique-password',
             'role' => 'writer',
         ]);
-        $section = Section::where('slug', 'campus')->firstOrFail();
+        $section = Section::where('slug', 'campus-news')->firstOrFail();
 
         Article::create([
             'author_id' => $author->id,
@@ -58,7 +58,7 @@ class PublicationTest extends TestCase
             'password' => 'a-unique-password',
             'role' => 'writer',
         ]);
-        $section = Section::where('slug', 'campus')->firstOrFail();
+        $section = Section::where('slug', 'campus-news')->firstOrFail();
 
         $this->actingAs($writer)
             ->post(route('staff.articles.store'), [
@@ -81,7 +81,7 @@ class PublicationTest extends TestCase
             'password' => 'a-unique-password',
             'role' => 'editor',
         ]);
-        $section = Section::where('slug', 'campus')->firstOrFail();
+        $section = Section::where('slug', 'campus-news')->firstOrFail();
 
         $this->actingAs($editor)
             ->post(route('staff.articles.store'), [
@@ -101,5 +101,15 @@ class PublicationTest extends TestCase
         $this->get(route('stories.show', 'a-story-from-the-newsroom'))
             ->assertOk()
             ->assertSee('A story from the newsroom');
+    }
+
+    public function test_primary_navigation_shows_only_the_requested_sections_in_order(): void
+    {
+        $this->seed();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSeeInOrder(['Home', 'Campus News', 'Features', 'Opinions', 'Sports', 'Literary', 'Comics'], false)
+            ->assertDontSee('Arts & Culture');
     }
 }
