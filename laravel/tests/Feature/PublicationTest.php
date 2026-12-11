@@ -6,6 +6,9 @@ use App\Models\Article;
 use App\Models\Section;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class PublicationTest extends TestCase
@@ -23,7 +26,7 @@ class PublicationTest extends TestCase
         ]);
         $section = Section::where('slug', 'campus-news')->firstOrFail();
 
-        Article::create([
+        $publishedStory = Article::create([
             'author_id' => $author->id,
             'section_id' => $section->id,
             'status' => 'published',
@@ -44,42 +47,199 @@ class PublicationTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('A published campus story')
+            ->assertSee('data-live-article-feed', false)
+            ->assertSee('data-articles-endpoint="'.route('api.v1.articles.index').'"', false)
+            ->assertSee('data-latest-article-id="'.$publishedStory->id.'"', false)
+            ->assertSee('Auto-updates every 30 seconds')
+            ->assertDontSee('By Campus Writer')
             ->assertDontSee('A private draft');
 
         $this->get(route('stories.show', 'private-draft'))->assertNotFound();
     }
 
-    public function test_writers_cannot_publish_stories_directly(): void
+    public function test_long_headlines_use_smaller_sizes_on_public_pages(): void
     {
         $this->seed();
-        $writer = User::create([
+        $author = User::create([
             'name' => 'Campus Writer',
-            'email' => 'writer@example.com',
+            'email' => 'headline-writer@example.com',
             'password' => 'a-unique-password',
             'role' => 'writer',
         ]);
         $section = Section::where('slug', 'campus-news')->firstOrFail();
+        $veryLongTitle = str_repeat('Campus publication headline ', 4);
+        $article = Article::create([
+            'author_id' => $author->id,
+            'section_id' => $section->id,
+            'status' => 'published',
+            'title' => $veryLongTitle,
+            'slug' => 'very-long-campus-headline',
+            'body' => 'A published campus story with an unusually long headline.',
+            'published_at' => now(),
+        ]);
 
-        $this->actingAs($writer)
-            ->post(route('staff.articles.store'), [
-                'title' => 'A story awaiting editorial review',
-                'section_id' => $section->id,
-                'body' => 'A sufficiently long story body that a writer tries to publish directly.',
-                'status' => 'published',
-            ])
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('headline-very-long', false);
+
+        $this->get(route('sections.show', $section))
+            ->assertOk()
+            ->assertSee('headline-very-long', false);
+
+        $this->get(route('search', ['q' => 'Campus publication']))
+            ->assertOk()
+            ->assertSee('headline-very-long', false);
+
+        $this->get(route('stories.show', $article->slug))
+            ->assertOk()
+            ->assertSee('headline-very-long', false);
+    }
+
+    public function test_legacy_roles_cannot_access_the_staff_area(): void
+    {
+        $this->seed();
+        $legacyWriter = User::create([
+            'name' => 'Legacy Writer',
+            'email' => 'legacy-writer@example.com',
+            'password' => 'a-unique-password',
+            'role' => 'writer',
+        ]);
+
+        $this->actingAs($legacyWriter)
+            ->get(route('staff.dashboard'))
             ->assertForbidden();
 
-        $this->assertDatabaseMissing('articles', ['slug' => 'a-story-awaiting-editorial-review']);
+        auth()->logout();
+        $this->post(route('login.store'), [
+            'email' => $legacyWriter->email,
+            'password' => 'a-unique-password',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
+    public function test_seeded_editorial_account_can_log_in(): void
+    {
+        $this->seed();
+
+        $this->post(route('login.store'), [
+            'email' => 'thequillpublication@online.htcgsc.edu.ph',
+            'password' => config('quill.seed_password'),
+        ])->assertRedirect(route('staff.dashboard'));
+
+        $this->assertAuthenticatedAs(
+            User::where('email', 'thequillpublication@online.htcgsc.edu.ph')->firstOrFail()
+        );
+    }
+
+    public function test_story_form_shows_the_photo_icon_and_credit_fields_in_order(): void
+    {
+        $this->seed();
+        $moderator = User::create([
+            'name' => 'Form Moderator',
+            'email' => 'form-moderator@example.com',
+            'password' => 'a-unique-password',
+            'role' => 'moderator',
+        ]);
+
+        $this->actingAs($moderator)
+            ->get(route('staff.articles.create'))
+            ->assertOk()
+            ->assertSee('name="featured_image"', false)
+            ->assertSeeInOrder([
+                'Words by:',
+                'Photojournalist/s:',
+                'Layout By:',
+                'Illustration By:',
+            ], false)
+            ->assertDontSee('Featured image URL');
+    }
+
+    public function test_all_four_staff_roles_can_publish_stories(): void
+    {
+        $this->seed();
+        $section = Section::where('slug', 'campus-news')->firstOrFail();
+
+        foreach (User::EDITORIAL_ROLES as $index => $role) {
+            $staff = User::create([
+                'name' => ucfirst($role),
+                'email' => "staff-{$index}@example.com",
+                'password' => 'a-unique-password',
+                'role' => $role,
+            ]);
+            $title = 'A story by '.$role;
+            $slug = Str::slug($title);
+
+            $response = $this->actingAs($staff)
+                ->post(route('staff.articles.store'), [
+                    'title' => $title,
+                    'section_id' => $section->id,
+                    'body' => 'An editorial staff member publishes this campus story.',
+                    'status' => 'published',
+                ]);
+
+            $article = Article::where('slug', $slug)->firstOrFail();
+            $response->assertRedirect(route('staff.articles.edit', $article));
+            $this->assertDatabaseHas('articles', [
+                'slug' => $slug,
+                'status' => 'published',
+                'author_id' => $staff->id,
+            ]);
+        }
+    }
+
+    public function test_staff_can_upload_a_featured_photo_and_ordered_credits(): void
+    {
+        $this->seed();
+        Storage::fake('public');
+        $moderator = User::create([
+            'name' => 'Photo Editor',
+            'email' => 'photo-editor@example.com',
+            'password' => 'a-unique-password',
+            'role' => 'moderator',
+        ]);
+        $section = Section::where('slug', 'campus-news')->firstOrFail();
+
+        $this->actingAs($moderator)
+            ->post(route('staff.articles.store'), [
+                'title' => 'A story with a photo and credits',
+                'section_id' => $section->id,
+                'body' => 'A published story with a photo and clearly ordered staff credits.',
+                'status' => 'published',
+                'featured_image' => UploadedFile::fake()->image('campus-photo.jpg'),
+                'credits' => [
+                    'words-by' => 'Writer One',
+                    'photojournalists' => 'Photo One, Photo Two',
+                    'layout-by' => 'Layout Artist',
+                    'illustration-by' => 'Illustrator',
+                ],
+            ])
+            ->assertRedirect();
+
+        $article = Article::where('slug', 'a-story-with-a-photo-and-credits')->firstOrFail();
+        Storage::disk('public')->assertExists($article->featured_image_path);
+        $this->assertDatabaseCount('article_credits', 5);
+
+        $storyPage = $this->get(route('stories.show', $article->slug))
+            ->assertOk()
+            ->assertSee('storage/'.$article->featured_image_path)
+            ->assertSee('story-contributor-credits', false)
+            ->assertDontSee('Photo Editor')
+            ->assertDontSee('<strong>Words by:</strong>', false);
+
+        $this->assertSame(4, substr_count($storyPage->getContent(), 'class="story-credit-item"'));
+        $this->assertStringContainsString('aria-label="Words by: Writer One"', $storyPage->getContent());
+        $this->assertStringContainsString('aria-label="Photojournalist/s: Photo One, Photo Two"', $storyPage->getContent());
     }
 
     public function test_editors_can_publish_a_story_with_normalized_tags(): void
     {
         $this->seed();
         $editor = User::create([
-            'name' => 'Campus Editor',
+            'name' => 'Editor-in-Chief',
             'email' => 'editor@example.com',
             'password' => 'a-unique-password',
-            'role' => 'editor',
+            'role' => 'editor-in-chief',
         ]);
         $section = Section::where('slug', 'campus-news')->firstOrFail();
 

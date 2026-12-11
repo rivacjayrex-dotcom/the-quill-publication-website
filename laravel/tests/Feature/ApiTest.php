@@ -6,7 +6,9 @@ use App\Models\Article;
 use App\Models\Section;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ApiTest extends TestCase
@@ -60,21 +62,21 @@ class ApiTest extends TestCase
         $this->seed();
         $this->getJson('/api/v1/staff/articles')->assertUnauthorized();
 
-        $writer = User::create([
-            'name' => 'API Writer',
-            'email' => 'token-writer@example.com',
+        $moderator = User::create([
+            'name' => 'API Moderator',
+            'email' => 'token-moderator@example.com',
             'password' => Hash::make('a-unique-password'),
-            'role' => 'writer',
+            'role' => 'moderator',
         ]);
 
         $this->postJson('/api/v1/tokens', [
-            'email' => $writer->email,
+            'email' => $moderator->email,
             'password' => 'wrong-password',
             'device_name' => 'test-client',
         ])->assertUnauthorized();
 
         $tokenResponse = $this->postJson('/api/v1/tokens', [
-            'email' => $writer->email,
+            'email' => $moderator->email,
             'password' => 'a-unique-password',
             'device_name' => 'test-client',
         ])->assertCreated()
@@ -87,25 +89,46 @@ class ApiTest extends TestCase
             ->assertOk();
     }
 
-    public function test_staff_api_enforces_editorial_workflow_and_creates_articles(): void
+    public function test_staff_api_rejects_legacy_roles(): void
     {
         $this->seed();
-        $writer = User::create([
-            'name' => 'API Writer',
-            'email' => 'workflow-writer@example.com',
+        $legacyWriter = User::create([
+            'name' => 'Legacy Writer',
+            'email' => 'legacy-writer@example.com',
             'password' => 'a-unique-password',
             'role' => 'writer',
+        ]);
+
+        $this->postJson('/api/v1/tokens', [
+            'email' => $legacyWriter->email,
+            'password' => 'a-unique-password',
+            'device_name' => 'test-client',
+        ])->assertUnauthorized();
+
+        $this->actingAs($legacyWriter, 'sanctum')
+            ->getJson('/api/v1/staff/articles')
+            ->assertForbidden();
+    }
+
+    public function test_moderators_can_create_and_publish_stories(): void
+    {
+        $this->seed();
+        $moderator = User::create([
+            'name' => 'API Moderator',
+            'email' => 'workflow-moderator@example.com',
+            'password' => 'a-unique-password',
+            'role' => 'moderator',
         ]);
         $section = Section::where('slug', 'campus-news')->firstOrFail();
         $payload = [
             'title' => 'A story submitted by API',
             'section_id' => $section->id,
-            'body' => 'A writer submits this story for editorial review through the API.',
+            'body' => 'A moderator submits this story for editorial review through the API.',
             'status' => 'review',
             'tags' => ['campus', 'student life'],
         ];
 
-        $this->actingAs($writer, 'sanctum')
+        $this->actingAs($moderator, 'sanctum')
             ->postJson('/api/v1/staff/articles', $payload)
             ->assertCreated()
             ->assertJsonPath('data.status', 'review')
@@ -114,28 +137,67 @@ class ApiTest extends TestCase
         $this->assertDatabaseHas('articles', [
             'slug' => 'a-story-submitted-by-api',
             'status' => 'review',
-            'author_id' => $writer->id,
+            'author_id' => $moderator->id,
         ]);
         $this->assertDatabaseCount('tags', 2);
 
-        $this->actingAs($writer, 'sanctum')
+        $this->actingAs($moderator, 'sanctum')
             ->postJson('/api/v1/staff/articles', array_merge($payload, [
-                'title' => 'A story published without an editor',
+                'title' => 'A story published by the moderator',
                 'status' => 'published',
             ]))
-            ->assertForbidden();
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'published');
 
-        $this->assertDatabaseMissing('articles', ['slug' => 'a-story-published-without-an-editor']);
+        $this->assertDatabaseHas('articles', [
+            'slug' => 'a-story-published-by-the-moderator',
+            'status' => 'published',
+        ]);
+    }
+
+    public function test_staff_api_accepts_photo_uploads_and_returns_ordered_credits(): void
+    {
+        $this->seed();
+        Storage::fake('public');
+        $moderator = User::create([
+            'name' => 'API Moderator',
+            'email' => 'api-photo-moderator@example.com',
+            'password' => 'a-unique-password',
+            'role' => 'moderator',
+        ]);
+        $section = Section::where('slug', 'campus-news')->firstOrFail();
+
+        $response = $this->actingAs($moderator, 'sanctum')
+            ->post('/api/v1/staff/articles', [
+                'title' => 'An API photo story',
+                'section_id' => $section->id,
+                'body' => 'The API accepts a featured photo and ordered contributor credits.',
+                'status' => 'published',
+                'featured_image' => UploadedFile::fake()->image('api-photo.jpg'),
+                'credits' => [
+                    'words-by' => 'API Writer',
+                    'photojournalists' => 'API Photographer',
+                    'layout-by' => 'API Layout Artist',
+                    'illustration-by' => 'API Illustrator',
+                ],
+            ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.credits.0.label', 'Words by:')
+            ->assertJsonPath('data.credits.1.label', 'Photojournalist/s:')
+            ->assertJsonPath('data.credits.3.label', 'Illustration By:');
+
+        $this->assertStringContainsString('storage/article-images/', $response->json('data.featured_image_url'));
+        $this->assertCount(1, Storage::disk('public')->allFiles('article-images'));
     }
 
     public function test_staff_api_allows_editors_to_publish_and_delete_articles(): void
     {
         $this->seed();
         $editor = User::create([
-            'name' => 'API Editor',
+            'name' => 'API Editor-in-Chief',
             'email' => 'api-editor@example.com',
             'password' => 'a-unique-password',
-            'role' => 'editor',
+            'role' => 'editor-in-chief',
         ]);
         $section = Section::where('slug', 'campus-news')->firstOrFail();
         $response = $this->actingAs($editor, 'sanctum')
@@ -156,5 +218,23 @@ class ApiTest extends TestCase
 
         $this->deleteJson("/api/v1/staff/articles/{$articleId}")->assertNoContent();
         $this->assertDatabaseMissing('articles', ['id' => $articleId]);
+    }
+
+    public function test_staff_seeder_creates_the_four_requested_accounts(): void
+    {
+        $this->seed();
+
+        $accounts = [
+            'thequillpublication@online.htcgsc.edu.ph' => 'moderator',
+            'htc_editorinchief@online.htcgsc.edu.ph' => 'editor-in-chief',
+            'htc_associateEic@online.htcgsc.edu.ph' => 'associate-editor-in-chief',
+            'htc_managingeditor@online.htcgsc.edu.ph' => 'managing-editor',
+        ];
+
+        foreach ($accounts as $email => $role) {
+            $user = User::where('email', $email)->firstOrFail();
+            $this->assertSame($role, $user->role);
+            $this->assertTrue(Hash::check(config('quill.seed_password'), $user->password));
+        }
     }
 }

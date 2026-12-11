@@ -21,7 +21,7 @@ class ArticleController extends Controller
 
         $term = trim($validated['q'] ?? '');
         $articles = Article::published()
-            ->with(['author', 'section', 'tags'])
+            ->with(['author', 'section', 'tags', 'credits.creditType', 'credits.contributor'])
             ->when($validated['section'] ?? null, fn ($query, $slug) => $query->whereHas(
                 'section',
                 fn ($sectionQuery) => $sectionQuery->where('slug', $slug)
@@ -47,6 +47,12 @@ class ArticleController extends Controller
             404
         );
 
-        return new ArticleResource($article->load(['author', 'section', 'tags']));
+        return new ArticleResource($article->load([
+            'author',
+            'section',
+            'tags',
+            'credits.creditType',
+            'credits.contributor',
+        ]));
     }
 }

@@ -1,17 +1,17 @@
 <?php
-/**
- * Front to the WordPress application. This file doesn't do anything, but loads
- * wp-blog-header.php which does and tells WordPress to load the theme.
- *
- * @package WordPress
- */
 
-/**
- * Tells WordPress to load the WordPress theme and output it.
- *
- * @var bool
- */
-define( 'WP_USE_THEMES', true );
+use Illuminate\Foundation\Application;
+use Illuminate\Http\Request;
 
-/** Loads the WordPress Environment and Template */
-require __DIR__ . '/wp-blog-header.php';
+define('LARAVEL_START', microtime(true));
+
+if (file_exists($maintenance = __DIR__.'/laravel/storage/framework/maintenance.php')) {
+    require $maintenance;
+}
+
+require __DIR__.'/laravel/vendor/autoload.php';
+
+/** @var Application $app */
+$app = require_once __DIR__.'/laravel/bootstrap/app.php';
+
+$app->handleRequest(Request::capture());

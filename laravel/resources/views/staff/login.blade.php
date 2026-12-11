@@ -5,9 +5,7 @@
 @section('content')
 <section class="login-panel">
     <div class="login-card">
-        <span class="eyebrow">The Quill / Newsroom</span>
-        <h1>Welcome back.</h1>
-        <p>Sign in to write, edit, and publish campus stories.</p>
+        <h1><b>Welcome!</b></h1>
         <form action="{{ route('login.store') }}" method="post" class="staff-form">
             @csrf
             <label for="email">Email address</label>

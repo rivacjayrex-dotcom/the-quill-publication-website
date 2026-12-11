@@ -12,6 +12,13 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
+    public const EDITORIAL_ROLES = [
+        'moderator',
+        'editor-in-chief',
+        'associate-editor-in-chief',
+        'managing-editor',
+    ];
+
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
@@ -53,5 +60,10 @@ class User extends Authenticatable
     public function articles(): HasMany
     {
         return $this->hasMany(Article::class, 'author_id');
+    }
+
+    public function isEditorialStaff(): bool
+    {
+        return in_array($this->role, self::EDITORIAL_ROLES, true);
     }
 }

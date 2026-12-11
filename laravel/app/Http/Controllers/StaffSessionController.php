@@ -21,7 +21,11 @@ class StaffSessionController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        if (! Auth::attempt($credentials, $request->boolean('remember')) || ! $request->user()->isEditorialStaff()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
             return back()
                 ->withErrors(['email' => 'Those credentials do not match our records.'])
                 ->onlyInput('email');

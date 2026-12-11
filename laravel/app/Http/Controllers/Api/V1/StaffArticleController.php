@@ -21,11 +21,7 @@ class StaffArticleController extends Controller
         ]);
 
         $articles = Article::query()
-            ->with(['author', 'section', 'tags', 'articleStatus'])
-            ->when(
-                $request->user()->role === 'writer',
-                fn ($query) => $query->where('author_id', $request->user()->id)
-            )
+            ->with(['author', 'section', 'tags', 'articleStatus', 'credits.creditType', 'credits.contributor'])
             ->when($validated['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->latest('updated_at')
             ->paginate((int) ($validated['per_page'] ?? 10))
@@ -38,7 +34,14 @@ class StaffArticleController extends Controller
     {
         Gate::authorize('view', $article);
 
-        return new ArticleResource($article->load(['author', 'section', 'tags', 'articleStatus']));
+        return new ArticleResource($article->load([
+            'author',
+            'section',
+            'tags',
+            'articleStatus',
+            'credits.creditType',
+            'credits.contributor',
+        ]));
     }
 
     public function store(Request $request, ArticleContentWriter $writer)
@@ -48,7 +51,8 @@ class StaffArticleController extends Controller
             null,
             $request->user(),
             $validated,
-            $validated['tags'] ?? []
+            $validated['tags'] ?? [],
+            $request->file('featured_image')
         );
 
         return (new ArticleResource($article))
@@ -73,7 +77,13 @@ class StaffArticleController extends Controller
             ? $validated['tags']
             : $article->tags()->pluck('name')->all();
 
-        return new ArticleResource($writer->save($article, $request->user(), $attributes, $tagNames));
+        return new ArticleResource($writer->save(
+            $article,
+            $request->user(),
+            $attributes,
+            $tagNames,
+            $request->file('featured_image')
+        ));
     }
 
     public function destroy(Request $request, Article $article)
@@ -94,9 +104,13 @@ class StaffArticleController extends Controller
             'excerpt' => ['sometimes', 'nullable', 'string', 'max:500'],
             'body' => [$required, 'string', 'min:20'],
             'featured_image_url' => ['sometimes', 'nullable', 'url:http,https', 'max:2048'],
+            'featured_image' => ['sometimes', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'remove_featured_image' => ['sometimes', 'boolean'],
             'status' => ['sometimes', 'required', Rule::in(['draft', 'review', 'published'])],
             'tags' => ['sometimes', 'array', 'max:10'],
             'tags.*' => ['string', 'max:80'],
+            'credits' => ['sometimes', 'array:words-by,photojournalists,layout-by,illustration-by'],
+            'credits.*' => ['nullable', 'string', 'max:255'],
         ]);
     }
 }

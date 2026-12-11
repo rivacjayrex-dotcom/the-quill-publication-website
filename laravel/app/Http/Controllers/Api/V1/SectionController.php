@@ -41,7 +41,7 @@ class SectionController extends Controller
 
         $articles = Article::published()
             ->where('section_id', $section->id)
-            ->with(['author', 'section', 'tags'])
+            ->with(['author', 'section', 'tags', 'credits.creditType', 'credits.contributor'])
             ->latest('published_at')
             ->paginate((int) ($validated['per_page'] ?? 10))
             ->withQueryString();

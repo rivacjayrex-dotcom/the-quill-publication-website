@@ -1,7 +1,11 @@
 
-# BEGIN WordPress
-# The directives (lines) between "BEGIN WordPress" and "END WordPress" are
-# dynamically generated, and should only be modified via WordPress filters.
-# Any changes to the directives between these markers will be overwritten.
+Options -Indexes -MultiViews
 
-# END WordPress
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    RewriteRule ^assets/ - [END]
+    RewriteRule ^storage/(.*)$ laravel/public/storage/$1 [END]
+    RewriteRule ^index\.php$ - [END]
+    RewriteRule ^ index.php [END]
+</IfModule>

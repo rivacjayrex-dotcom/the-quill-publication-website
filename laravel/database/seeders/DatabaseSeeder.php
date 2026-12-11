@@ -3,10 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\Section;
-use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
@@ -16,6 +14,10 @@ class DatabaseSeeder extends Seeder
             ['slug' => 'admin', 'name' => 'Administrator'],
             ['slug' => 'editor', 'name' => 'Editor'],
             ['slug' => 'writer', 'name' => 'Writer'],
+            ['slug' => 'moderator', 'name' => 'Moderator'],
+            ['slug' => 'editor-in-chief', 'name' => 'Editor-in-Chief'],
+            ['slug' => 'associate-editor-in-chief', 'name' => 'Associate Editor-in-Chief'],
+            ['slug' => 'managing-editor', 'name' => 'Managing Editor'],
         ], ['slug'], ['name']);
 
         DB::table('article_statuses')->upsert([
@@ -35,18 +37,9 @@ class DatabaseSeeder extends Seeder
             Section::updateOrCreate(['slug' => $section['slug']], $section);
         }
 
-        $email = env('QUILL_ADMIN_EMAIL');
-        $password = env('QUILL_ADMIN_PASSWORD');
-
-        if ($email && $password) {
-            User::updateOrCreate(
-                ['email' => $email],
-                [
-                    'name' => env('QUILL_ADMIN_NAME', 'Quill Administrator'),
-                    'password' => Hash::make($password),
-                    'role' => 'admin',
-                ]
-            );
-        }
+        $this->call([
+            CreditTypeSeeder::class,
+            StaffAccountsSeeder::class,
+        ]);
     }
 }

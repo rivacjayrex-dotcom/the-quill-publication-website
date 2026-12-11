@@ -8,7 +8,7 @@
     <div class="staff-heading">
         <div><span class="eyebrow"><h1>{{ $article->exists ? 'Shape the story.' : 'Start a story.' }}</h1></span></div>
     </div>
-    <form class="editor-form" action="{{ $article->exists ? route('staff.articles.update', $article) : route('staff.articles.store') }}" method="post">
+    <form class="editor-form" action="{{ $article->exists ? route('staff.articles.update', $article) : route('staff.articles.store') }}" method="post" enctype="multipart/form-data">
         @csrf
         @if ($article->exists) @method('put') @endif
         <div class="editor-main">
@@ -38,8 +38,7 @@
 
                 <label for="status">Status</label>
                 <select id="status" name="status" required>
-                    @php($allowedStatuses = auth()->user()->role === 'writer' ? ['draft' => 'Draft', 'review' => 'Submit for review'] : ['draft' => 'Draft', 'review' => 'In review', 'published' => 'Published'])
-                    @foreach ($allowedStatuses as $value => $label)
+                    @foreach (['draft' => 'Draft', 'review' => 'In review', 'published' => 'Published'] as $value => $label)
                         <option value="{{ $value }}" @selected(old('status', $article->status) === $value)>{{ $label }}</option>
                     @endforeach
                 </select>
@@ -49,9 +48,45 @@
                 <input id="tags" name="tags" value="{{ old('tags', $tagNames) }}" placeholder="student life, campus">
                 @error('tags')<span class="field-error">{{ $message }}</span>@enderror
 
-                <label for="featured_image_url">Featured image URL <span>Optional · HTTPS recommended</span></label>
-                <input id="featured_image_url" name="featured_image_url" type="url" value="{{ old('featured_image_url', $article->featured_image_url) }}" placeholder="https://...">
-                @error('featured_image_url')<span class="field-error">{{ $message }}</span>@enderror
+            </div>
+            <div class="editor-box photo-editor-box">
+                <h2>Featured photo</h2>
+                <p class="photo-upload-help">JPG, PNG, or WebP. Maximum 5 MB.</p>
+                <label class="photo-upload-control" title="Upload featured photo">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                        <path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+                        <circle cx="12" cy="13" r="3.25" stroke="currentColor" stroke-width="1.7"/>
+                        <path d="M17.5 10h.01" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                    <span class="sr-only">Choose a featured photo</span>
+                    <input id="featured_image" class="photo-upload-input" name="featured_image" type="file" accept="image/jpeg,image/png,image/webp">
+                </label>
+                <span id="featured-image-filename" class="photo-upload-filename" aria-live="polite">No photo selected</span>
+                @error('featured_image')<span class="field-error">{{ $message }}</span>@enderror
+                @if ($article->featured_image_display_url)
+                    <figure class="photo-preview">
+                        <img src="{{ $article->featured_image_display_url }}" alt="Current featured photo for {{ $article->title }}">
+                    </figure>
+                    <label class="checkbox-label remove-photo-label">
+                        <input type="checkbox" name="remove_featured_image" value="1" @checked(old('remove_featured_image'))>
+                        Remove current photo
+                    </label>
+                @endif
+            </div>
+            <div class="editor-box credits-editor-box">
+                <h2>Credits</h2>
+                <p class="photo-upload-help">Separate multiple names with commas.</p>
+                @foreach ($creditTypes as $creditType)
+                    <label for="credit-{{ $creditType->slug }}">{{ $creditType->label }}</label>
+                    <input
+                        id="credit-{{ $creditType->slug }}"
+                        name="credits[{{ $creditType->slug }}]"
+                        value="{{ old('credits.'.$creditType->slug, $creditValues[$creditType->slug] ?? '') }}"
+                        maxlength="255"
+                        placeholder="Contributor name(s)"
+                    >
+                    @error('credits.'.$creditType->slug)<span class="field-error">{{ $message }}</span>@enderror
+                @endforeach
             </div>
             <button class="button-primary button-full" type="submit">Save story <span>↗</span></button>
             @if ($article->exists && $article->status === 'published')
@@ -67,3 +102,17 @@
     @endif
 </section>
 @endsection
+
+@push('scripts')
+<script>
+    const featuredImageInput = document.getElementById('featured_image');
+    const featuredImageFilename = document.getElementById('featured-image-filename');
+    if (featuredImageInput && featuredImageFilename) {
+        featuredImageInput.addEventListener('change', () => {
+            featuredImageFilename.textContent = featuredImageInput.files.length
+                ? featuredImageInput.files[0].name
+                : 'No photo selected';
+        });
+    }
+</script>
+@endpush

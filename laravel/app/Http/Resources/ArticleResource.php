@@ -15,9 +15,18 @@ class ArticleResource extends JsonResource
             'slug' => $this->slug,
             'excerpt' => $this->excerpt,
             'body' => $this->body,
-            'featured_image_url' => $this->featured_image_url,
+            'featured_image_url' => $this->featured_image_display_url,
             'status' => $this->status,
             'published_at' => $this->published_at,
+            'credits' => $this->whenLoaded('credits', fn () => $this->credits
+                ->sortBy(fn ($credit) => $credit->creditType->sort_order)
+                ->groupBy(fn ($credit) => $credit->creditType->slug)
+                ->map(fn ($credits) => [
+                    'type' => $credits->first()->creditType->slug,
+                    'label' => $credits->first()->creditType->label,
+                    'contributors' => $credits->pluck('contributor.name')->values(),
+                ])
+                ->values()),
             'author' => $this->whenLoaded('author', fn () => [
                 'id' => $this->author->id,
                 'name' => $this->author->name,

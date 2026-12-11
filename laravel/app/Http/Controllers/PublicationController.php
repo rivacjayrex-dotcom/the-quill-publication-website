@@ -12,7 +12,7 @@ class PublicationController extends Controller
     public function home(): View
     {
         $stories = Article::published()
-            ->with(['author', 'section', 'tags'])
+            ->with(['section', 'tags'])
             ->latest('published_at')
             ->take(7)
             ->get();
@@ -29,7 +29,7 @@ class PublicationController extends Controller
     {
         $stories = $section->articles()
             ->published()
-            ->with(['author', 'section', 'tags'])
+            ->with(['section', 'tags'])
             ->latest('published_at')
             ->paginate(9);
 
@@ -39,12 +39,12 @@ class PublicationController extends Controller
     public function story(string $slug): View
     {
         $article = Article::published()
-            ->with(['author', 'section', 'tags'])
+            ->with(['section', 'tags', 'credits.creditType', 'credits.contributor'])
             ->where('slug', $slug)
             ->firstOrFail();
 
         $relatedStories = Article::published()
-            ->with(['author', 'section'])
+            ->with(['section'])
             ->where('section_id', $article->section_id)
             ->where('id', '!=', $article->id)
             ->latest('published_at')
@@ -67,7 +67,7 @@ class PublicationController extends Controller
                         ->orWhere('body', 'like', "%{$term}%");
                 });
             })
-            ->with(['author', 'section', 'tags'])
+            ->with(['section', 'tags'])
             ->latest('published_at')
             ->paginate(9)
             ->withQueryString();

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Article extends Model
 {
@@ -18,6 +19,7 @@ class Article extends Model
         'excerpt',
         'body',
         'featured_image_url',
+        'featured_image_path',
         'published_at',
     ];
 
@@ -44,6 +46,18 @@ class Article extends Model
     public function tags(): BelongsToMany
     {
         return $this->belongsToMany(Tag::class);
+    }
+
+    public function credits(): HasMany
+    {
+        return $this->hasMany(ArticleCredit::class);
+    }
+
+    public function getFeaturedImageDisplayUrlAttribute(): ?string
+    {
+        return $this->featured_image_path
+            ? asset('storage/'.$this->featured_image_path)
+            : $this->featured_image_url;
     }
 
     public function scopePublished(Builder $query): Builder

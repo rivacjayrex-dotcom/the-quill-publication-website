@@ -21,7 +21,7 @@ class TokenController extends Controller
 
         $user = User::query()->where('email', $validated['email'])->first();
 
-        if (! $user || ! Hash::check($validated['password'], $user->password)) {
+        if (! $user || ! Hash::check($validated['password'], $user->password) || ! $user->isEditorialStaff()) {
             return response()->json(['message' => 'The provided credentials are invalid.'], 401);
         }
 

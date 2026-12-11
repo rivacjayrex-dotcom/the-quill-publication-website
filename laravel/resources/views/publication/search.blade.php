@@ -16,9 +16,12 @@
     @forelse ($stories as $story)
         <article class="archive-card">
             <div class="story-meta"><a href="{{ route('sections.show', $story->section) }}">{{ $story->section->name }}</a><span>{{ $story->published_at->format('M j, Y') }}</span></div>
-            <h2><a href="{{ route('stories.show', $story->slug) }}">{{ $story->title }}</a></h2>
+            @php($titleLength = \Illuminate\Support\Str::length($story->title))
+            <h2 @class([
+                'headline-long' => $titleLength > 65 && $titleLength <= 95,
+                'headline-very-long' => $titleLength > 95,
+            ])><a href="{{ route('stories.show', $story->slug) }}">{{ $story->title }}</a></h2>
             <p>{{ $story->excerpt ?: \Illuminate\Support\Str::limit(strip_tags($story->body), 150) }}</p>
-            <span class="byline">By {{ $story->author->name }}</span>
         </article>
     @empty
         <div class="empty-stories archive-empty">

@@ -10,10 +10,7 @@ class EnsureEditorialRole
 {
     public function handle(Request $request, Closure $next): Response
     {
-        abort_unless(
-            $request->user() && in_array($request->user()->role, ['admin', 'editor', 'writer'], true),
-            403
-        );
+        abort_unless($request->user()?->isEditorialStaff(), 403);
 
         return $next($request);
     }
