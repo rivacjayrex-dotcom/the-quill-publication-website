@@ -14,22 +14,10 @@
     <header class="masthead wrap">
         <a class="wordmark" href="{{ route('home') }}" aria-label="The Quill home">
             <img class="wordmark-logo" src="{{ asset('assets/logo.png') }}" alt="">
-            <span><strong>The Quill</strong><small>The Official Student Publication of Holy Trinity College of General Santos City</small></span>
+            <span><strong><b>The Quill Publication</b></strong><small>The Official Student Publication of <br>Holy Trinity College of General Santos City</small></span>
         </a>
         <div class="masthead-note">Your Blood is Our Ink</div>
     </header>
-    <div class="site-utilities">
-        <div class="wrap utility-inner">
-            <form action="{{ route('search') }}" method="get" class="nav-search">
-                <label class="sr-only" for="nav-search">Search stories</label>
-                <input id="nav-search" name="q" value="{{ request('q') }}" placeholder="Search stories">
-                <button aria-label="Search">⌕</button>
-            </form>
-            <a class="staff-link" href="{{ auth()->check() ? route('staff.dashboard') : route('login') }}">
-                {{ auth()->check() ? 'Newsroom' : 'Staff login' }}
-            </a>
-        </div>
-    </div>
     <nav class="site-nav" aria-label="Main navigation">
         <div class="wrap nav-inner">
             <div class="nav-links">
@@ -37,6 +25,16 @@
                 @foreach ($navSections as $navSection)
                     <a href="{{ route('sections.show', $navSection) }}">{{ $navSection->name }}</a>
                 @endforeach
+                <div class="wrap utility-inner">
+                    <form action="{{ route('search') }}" method="get" class="nav-search">
+                        <label class="sr-only" for="nav-search">Search stories</label>
+                        <input id="nav-search" name="q" value="{{ request('q') }}" placeholder="Search stories">
+                        <button aria-label="Search">⌕</button>
+                    </form>
+                    <a class="staff-link" href="{{ auth()->check() ? route('staff.dashboard') : route('login') }}">
+                        {{ auth()->check() ? 'Newsroom' : 'Staff login' }}
+                    </a>
+                </div>
             </div>
         </div>
     </nav>

@@ -24,9 +24,6 @@
     <div class="wrap">
         <div class="section-heading">
             <div><span class="eyebrow">From the Quill</span><h2><b>Latest stories</b></h2></div>
-            <p class="auto-update-status" id="story-update-status" role="status" aria-live="polite">
-                Auto-updates every 30 seconds
-            </p>
         </div>
         @if ($stories->isEmpty())
             <div class="empty-stories">

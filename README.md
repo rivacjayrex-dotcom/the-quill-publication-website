@@ -1,86 +1,59 @@
-# The Quill — Holy Trinity College of General Santos City
+<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
-The Quill is a campus publication website powered by Laravel 12 and PHP 8.2+. Readers can browse published stories by section, search the archive, and read individual articles. The homepage checks for newly published stories every 30 seconds and refreshes when one is available. Newsroom staff sign in to draft, review, and publish stories.
+<p align="center">
+<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
+</p>
 
-## Local setup with XAMPP
+## About Laravel
 
-1. Start Apache and MySQL. Create a MySQL database named `quill_publication` (for example, in phpMyAdmin).
-2. Install PHP dependencies:
+Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 
-   ```powershell
-   cd laravel
-   composer install
-   Copy-Item .env.example .env
-   ```
+- [Simple, fast routing engine](https://laravel.com/docs/routing).
+- [Powerful dependency injection container](https://laravel.com/docs/container).
+- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
+- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
+- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
+- [Robust background job processing](https://laravel.com/docs/queues).
+- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
 
-3. Configure `laravel/.env`: set the site origin in `APP_URL` (for XAMPP, `http://localhost`), database credentials, and a temporary password for the four seeded newsroom accounts:
+Laravel is accessible, powerful, and provides tools required for large, robust applications.
 
-   ```dotenv
-   QUILL_SEED_PASSWORD=choose-a-temporary-password
-   ```
+## Learning Laravel
 
-   Keep this value in `.env`, not in tracked source files. The seeder hashes it before saving it.
+Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
 
-4. Generate the application key, create the schema, and seed sections and the newsroom accounts:
+If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
 
-   ```powershell
-   php artisan key:generate
-   php artisan migrate --seed
-   php artisan storage:link
-   ```
+## Laravel Sponsors
 
-5. Enable Apache's `mod_rewrite` module and open `http://localhost/the-quill`. The root `index.php` forwards requests to Laravel; the old WordPress installation has been removed.
+We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
 
-Run Laravel commands from the `laravel` directory. For local development without Apache, use `php artisan serve` there and set `APP_URL` to the URL printed by Artisan.
+### Premium Partners
 
-## Newsroom
+- **[Vehikl](https://vehikl.com)**
+- **[Tighten Co.](https://tighten.co)**
+- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
+- **[64 Robots](https://64robots.com)**
+- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
+- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
+- **[Redberry](https://redberry.international/laravel-development)**
+- **[Active Logic](https://activelogic.com)**
 
-Open `/staff/login` and sign in using one of these seeded accounts and the password configured as `QUILL_SEED_PASSWORD`:
+## Contributing
 
-- Moderator — `thequillpublication@online.htcgsc.edu.ph`
-- Editor-in-Chief — `htc_editorinchief@online.htcgsc.edu.ph`
-- Associate Editor-in-Chief — `htc_associateEic@online.htcgsc.edu.ph`
-- Managing Editor — `htc_managingeditor@online.htcgsc.edu.ph`
+Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
 
-All four roles can manage and publish any story. Existing `admin`, `editor`, and `writer` accounts are no longer permitted to enter the newsroom. There is no public registration. The seed password is shared by these accounts; set a strong temporary value locally and give each person a unique password before deploying. To change an account password with Laravel Tinker:
+## Code of Conduct
 
-```php
-\App\Models\User::where('email', 'thequillpublication@online.htcgsc.edu.ph')
-    ->firstOrFail()
-    ->update(['password' => 'a-unique-password']);
-```
+In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
 
-The model hashes passwords automatically.
+## Security Vulnerabilities
 
-## REST API
+If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
 
-The versioned JSON API is available at `/api/v1`. The browser website continues to use its Blade pages.
+## License
 
-Public read endpoints:
-
-- `GET /api/v1/articles` — paginated published articles. Optional query parameters: `q`, `section` (section slug), and `per_page` (1–50).
-- `GET /api/v1/articles/{slug}` — one published article.
-- `GET /api/v1/sections` and `GET /api/v1/sections/{slug}` — publication sections and section details.
-- `GET /api/v1/sections/{slug}/articles` — published articles in a section.
-
-Staff endpoints require a Sanctum bearer token:
-
-- `POST /api/v1/tokens` — issue a token using JSON fields `email`, `password`, and `device_name`. This endpoint is rate-limited.
-- `DELETE /api/v1/tokens/current` — revoke the token used for the request.
-- `GET /api/v1/staff/articles` — list newsroom articles for the authenticated editorial staff member.
-- `POST /api/v1/staff/articles`, `GET /api/v1/staff/articles/{id}`, `PATCH /api/v1/staff/articles/{id}`, and `DELETE /api/v1/staff/articles/{id}` — manage articles subject to newsroom roles and the editorial workflow.
-
-Article write requests use JSON fields `title`, `section_id`, and `body`, with optional `excerpt`, `featured_image_url`, `status`, and a `tags` array of names. All four seeded editorial roles have equal permissions to manage and publish stories. List responses use Laravel's standard `data`, `links`, and `meta` pagination structure. Send `Accept: application/json` and `Authorization: Bearer <token>` on authenticated requests.
-
-Staff can upload a JPG, PNG, or WebP featured photo (maximum 5 MB) when creating or editing a story. Uploaded files are stored on Laravel's public disk; run `php artisan storage:link` after setup so they can be served. Story credits are optional; enter multiple names separated by commas in the order Words by, Photojournalist/s, Layout By, and Illustration By. API staff writes accept a multipart `featured_image` file and an optional `credits` object using the keys `words-by`, `photojournalists`, `layout-by`, and `illustration-by`.
-
-## Database design
-
-The MySQL schema separates independent entities and uses foreign keys:
-
-- `users` references `user_roles` for newsroom permissions.
-- `articles` references one author, one section, and one `article_statuses` row.
-- `tags` and the `article_tag` junction table model the many-to-many article/tag relationship.
-- `sections`, `user_roles`, and `article_statuses` keep reusable labels out of article and user records.
-
-This keeps section names, role descriptions, and workflow status labels in one place instead of duplicating them across stories. The schema is defined in `laravel/database/migrations`.
+The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
