@@ -218,15 +218,6 @@
   margin: 0 auto;
   padding: 42px clamp(22px, 4vw, 58px) 60px;
 }
-.staff-notice {
-  margin: 0 0 25px;
-  padding: 13px 16px;
-  border: 1px solid #cfe0d4;
-  border-radius: 5px;
-  background: #edf5ef;
-  color: #315d40;
-  font-size: 11px;
-}
 .staff-footer {
   padding: 17px clamp(22px, 4vw, 58px);
   border-top: 1px solid #e6ebe8;
@@ -1500,6 +1491,158 @@ a.staff-stat-card:hover {
   }
 }
 
+.staff-board-sort-intro {
+  margin: -12px 0 25px;
+  color: #788780;
+  font-size: 10px;
+  line-height: 1.7;
+}
+.staff-board-category {
+  margin: 0 0 30px;
+}
+.staff-board-category-heading {
+  margin-bottom: 12px;
+}
+.staff-board-category-heading h2 {
+  margin: 5px 0 0;
+  color: #1b3548;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.staff-board-category-heading p {
+  margin: 6px 0 0;
+  color: #819087;
+  font-size: 10px;
+}
+.staff-board-sort-group {
+  overflow: hidden;
+  border: 1px solid #e6ebe8;
+  border-radius: 6px;
+  background: #fff;
+}
+.staff-board-sort-group .staff-table th {
+  border-top: 0;
+}
+.staff-sortable-table [data-member-row] {
+  transition: background 140ms ease, opacity 140ms ease;
+}
+.staff-sortable-table [data-member-row]:hover {
+  background: #fbfcfb;
+}
+.staff-sortable-table [data-member-row].is-dragging {
+  opacity: 0.4;
+  background: #eff5f0;
+}
+.staff-sortable-table td:first-child {
+  width: 116px;
+}
+.staff-member-order {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.staff-member-order > span {
+  min-width: 16px;
+  color: #63766b;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.staff-member-order-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.staff-reorder-button {
+  display: inline-grid;
+  width: 24px;
+  height: 25px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #597263;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.staff-reorder-button:hover:not(:disabled) {
+  border-color: #dce7de;
+  background: #f0f5f1;
+  color: #284b38;
+}
+.staff-reorder-button:disabled {
+  color: #c4cdc7;
+  cursor: default;
+}
+.staff-drag-handle {
+  cursor: grab;
+  touch-action: none;
+}
+.staff-drag-handle:active {
+  cursor: grabbing;
+}
+.staff-drag-handle svg {
+  width: 12px;
+  height: 17px;
+  fill: currentColor;
+}
+.staff-sort-status {
+  margin: 0;
+  padding: 10px 13px;
+  border-top: 1px solid #e8eee9;
+  background: #f4f8f4;
+  color: #42694d;
+  font-size: 10px;
+}
+.staff-sort-status.is-error {
+  background: #fbf0ef;
+  color: #9c3e42;
+}
+.staff-sort-status[hidden] {
+  display: none;
+}
+.staff-board-team-category {
+  margin: 16px 0 0 24px;
+  padding-left: 18px;
+  border-left: 2px solid #dfe9e1;
+}
+.staff-board-team-category h3 {
+  margin: 0 0 9px;
+  color: #4a6554;
+  font-size: 11px;
+  font-weight: 700;
+}
+.staff-board-team-category h3 span {
+  color: #89978f;
+  font-size: 10px;
+  font-weight: 500;
+}
+@media (max-width: 620px) {
+  .staff-board-sort-intro {
+    margin-top: -6px;
+  }
+  .staff-board-team-category {
+    margin-left: 10px;
+    padding-left: 12px;
+  }
+  .staff-sortable-table td {
+    padding-right: 7px;
+    padding-left: 7px;
+  }
+  .staff-sortable-table td:first-child {
+    width: 103px;
+  }
+  .staff-member-order-controls {
+    gap: 0;
+  }
+  .staff-reorder-button {
+    width: 22px;
+  }
+}
+
 .staff-board-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1550,6 +1693,55 @@ a.staff-stat-card:hover {
 }
 .staff-board-form {
   max-width: 700px;
+}
+.staff-board-member-list {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 16px;
+}
+.staff-board-member-card {
+  min-width: 0;
+}
+.staff-board-member-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 5px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #edf0ee;
+}
+.staff-board-member-card-heading > strong {
+  color: #2b4353;
+  font-size: 12px;
+}
+.staff-board-member-card-heading > div {
+  display: flex;
+  gap: 6px;
+}
+.staff-board-member-control {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid #dfe7e2;
+  border-radius: 50%;
+  background: #fff;
+  color: #486b58;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.staff-board-member-control:hover {
+  border-color: #b7c9bd;
+  background: #f0f5f1;
+  color: #284b38;
+}
+.staff-board-member-control[hidden] {
+  display: none;
+}
+.staff-board-batch-error {
+  grid-column: 1 / -1;
 }
 .staff-board-form .staff-settings-card,
 .staff-board-form .staff-settings-actions {

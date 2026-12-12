@@ -27,7 +27,7 @@
                 @foreach ($navSections as $navSection)
                     <a href="{{ route('sections.show', $navSection) }}">{{ $navSection->name }}</a>
                 @endforeach
-                <a href="{{ route('editorial-board.index') }}">Editorial Board</a>
+                <a href="{{ route('editorial-board.index') }}">Editorial Board & Staff</a>
             </div>
             <form action="{{ route('search') }}" method="get" class="nav-search">
                 <label class="sr-only" for="nav-search">Search stories</label>
@@ -59,9 +59,6 @@
         @endunless
     @endguest
     <main>
-        @if (session('status'))
-            <div class="wrap flash">{{ session('status') }}</div>
-        @endif
         @yield('content')
     </main>
     <footer class="site-footer">
@@ -77,6 +74,7 @@
             </div>
         </div>
     </footer>
+    @include('partials.action-modals')
     @guest
         @unless (request()->routeIs('login'))
             <script>

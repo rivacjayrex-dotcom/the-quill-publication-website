@@ -33,7 +33,7 @@ For a persistent Windows setup, create a Windows Task Scheduler task that runs e
 
 ### Editorial board archives
 
-The public [Editorial Board archive](/editorial-board) displays the current board and past EDB years. Editorial staff can create board years and manage member names, positions, biographies, portrait photos, and display order from the newsroom’s **Editorial board** section. Run `php artisan migrate` to create the board tables. Portraits use Laravel’s public storage disk; run `php artisan storage:link` once if the project does not already have the public storage link.
+The public [Editorial Board archive](/editorial-board) displays the current board and past EDB years. Editorial staff can create board years and manage member names, positions, biographies, and portrait photos from the newsroom’s **Editorial board** section. On a board page, members are categorized by role and can be reordered within their group by dragging or using the move buttons; the public display order saves automatically. Run `php artisan migrate` to create the board tables. Portraits use Laravel’s public storage disk; run `php artisan storage:link` once if the project does not already have the public storage link.
 
 Board members are grouped into **Executives**, **Heads**, **Editorial staff**, and **Moderator / Adviser**. Assign staff members to a head to show them beneath that head on the public archive. Create head entries before assigning their team; members without a head assignment appear under Editorial staff. Positions and their hierarchy are stored once in the `editorial_board_positions` lookup table, with board members referencing a position by ID.
 

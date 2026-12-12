@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="description" content="The Quill staff newsroom">
     <title>@yield('title', 'Newsroom') · The Quill Newsroom</title>
     <link rel="icon" type="image/png" sizes="64x64" href="{{ asset('favicon.png') }}">
@@ -43,7 +44,7 @@
                 </a>
                 <a @class(['staff-nav-link', 'is-active' => request()->routeIs('staff.editorial-boards.*')]) href="{{ route('staff.editorial-boards.index') }}">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14 15a4.5 4.5 0 0 1 7.5 3"/></svg>
-                    <span>Editorial board</span>
+                    <span>Editorial board & Staff</span>
                 </a>
                 <span class="staff-navigation-label staff-navigation-secondary">Account</span>
                 <a @class(['staff-nav-link', 'is-active' => request()->routeIs('staff.settings.*')]) href="{{ route('staff.settings.edit') }}">
@@ -74,14 +75,12 @@
                 <a href="{{ route('home') }}">Publication home <span aria-hidden="true">↗</span></a>
             </header>
             <main class="staff-content">
-                @if (session('status'))
-                    <div class="staff-notice" role="status">{{ session('status') }}</div>
-                @endif
                 @yield('content')
             </main>
             <footer class="staff-footer">The Quill Publication <span>·</span> Holy Trinity College of General Santos City</footer>
         </div>
     </div>
+    @include('partials.action-modals')
     @stack('scripts')
 </body>
 </html>

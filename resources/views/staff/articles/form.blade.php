@@ -110,7 +110,14 @@
         </aside>
     </form>
     @if ($article->exists)
-        <form action="{{ route('staff.articles.destroy', $article) }}" method="post" class="delete-form" onsubmit="return confirm('Delete this story permanently?')">
+        <form
+            action="{{ route('staff.articles.destroy', $article) }}"
+            method="post"
+            class="delete-form"
+            data-confirm-title="Delete this story?"
+            data-confirm-message="Delete “{{ $article->title }}” permanently? This cannot be undone."
+            data-confirm-action="Yes, delete story"
+        >
             @csrf @method('delete')
             <button type="submit" class="delete-button">Delete story</button>
         </form>

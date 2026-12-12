@@ -187,11 +187,16 @@ class PublicationTest extends TestCase
 
             $article = Article::where('slug', $slug)->firstOrFail();
             $response->assertRedirect(route('staff.articles.edit', ['article' => $article, 'status' => 'published']));
+            $response->assertSessionHas('status');
             $this->assertDatabaseHas('articles', [
                 'slug' => $slug,
                 'status' => 'published',
                 'author_id' => $staff->id,
             ]);
+            $this->get(route('staff.articles.edit', ['article' => $article, 'status' => 'published']))
+                ->assertOk()
+                ->assertSee('id="action-success-dialog"', false)
+                ->assertSee('Your story has been saved.');
         }
     }
 
@@ -390,6 +395,14 @@ class PublicationTest extends TestCase
             ->assertOk()
             ->assertSee('Live campus report')
             ->assertDontSee('Nothing published yet');
+
+        $article = Article::where('slug', 'live-campus-report')->firstOrFail();
+        $this->get(route('staff.articles.edit', $article))
+            ->assertOk()
+            ->assertSee('data-confirm-title="Delete this story?"', false)
+            ->assertSee('data-confirm-action="Yes, delete story"', false)
+            ->assertSee('action-confirm-dialog', false)
+            ->assertSee('No, go back');
     }
 
     public function test_staff_can_update_profile_and_change_password_in_settings(): void
@@ -420,6 +433,21 @@ class PublicationTest extends TestCase
         $staff->refresh();
         $this->assertSame('Updated Moderator', $staff->name);
         $this->assertTrue(Hash::check('new-secure-password-2026', $staff->password));
+        $this->get(route('staff.settings.edit'))
+            ->assertOk()
+            ->assertSee('id="action-success-dialog"', false)
+            ->assertSee('Your account settings have been updated.')
+            ->assertDontSee('staff-notice');
+    }
+
+    public function test_public_pages_show_success_feedback_in_a_modal_instead_of_a_banner(): void
+    {
+        $this->withSession(['status' => 'Your action was completed.'])
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('id="action-success-dialog"', false)
+            ->assertSee('Your action was completed.')
+            ->assertDontSee('class="wrap flash"', false);
     }
 
     public function test_story_views_are_stored_as_anonymous_daily_aggregates(): void
@@ -652,44 +680,65 @@ class PublicationTest extends TestCase
         $this->get(route('staff.editorial-boards.show', $board))
             ->assertOk()
             ->assertSee('EDB 2026')
-            ->assertSee('No members added');
+            ->assertSee('No members added')
+            ->assertSee('action-confirm-dialog', false)
+            ->assertSee('No, go back')
+            ->assertSee('Yes, continue');
         $this->get(route('staff.editorial-boards.members.create', $board))
             ->assertOk()
             ->assertSee('Add a board member')
+            ->assertSee('data-add-member', false)
+            ->assertSee('name="members[0][name]"', false)
+            ->assertDontSee('name="display_order"', false)
             ->assertSee('Associate Editor-in-Chief')
             ->assertSee('Head Photojournalist')
             ->assertSee('Photojournalist (PJ)')
             ->assertSee('Moderator/Adviser');
 
+        $this->from(route('staff.editorial-boards.members.create', $board))
+            ->post(route('staff.editorial-boards.members.store', $board), [
+                'members' => [
+                    ['name' => 'Head Reporter', 'position' => 'Head Writer', 'hierarchy' => 'head'],
+                    ['name' => '', 'position' => 'Writer', 'hierarchy' => 'staff'],
+                ],
+            ])
+            ->assertSessionHasErrors('members.1.name');
+        $this->assertDatabaseCount('editorial_board_members', 0);
+
         $this->post(route('staff.editorial-boards.members.store', $board), [
-            'name' => 'Head Reporter',
-            'position' => 'Head Writer',
-            'hierarchy' => 'head',
-            'display_order' => 0,
+            'members' => [[
+                'name' => 'Head Reporter',
+                'position' => 'Head Writer',
+                'hierarchy' => 'head',
+            ]],
         ])->assertRedirect(route('staff.editorial-boards.show', $board));
         $head = $board->members()
             ->whereHas('position', fn ($query) => $query->where('hierarchy', 'head'))
             ->firstOrFail();
 
         $this->post(route('staff.editorial-boards.members.store', $board), [
-            'name' => 'Second Writer',
-            'position' => 'Writer',
-            'hierarchy' => 'staff',
-            'reports_to_member_id' => $head->id,
-            'display_order' => 2,
-        ])->assertRedirect(route('staff.editorial-boards.show', $board));
-
-        $this->post(route('staff.editorial-boards.members.store', $board), [
-            'name' => 'Jordan Reporter',
-            'position' => 'Writer',
-            'hierarchy' => 'staff',
-            'reports_to_member_id' => $head->id,
-            'bio' => 'A member of the editorial team.',
-            'display_order' => 1,
-            'photo' => UploadedFile::fake()->image('jordan.png'),
+            'members' => [
+                [
+                    'name' => 'Second Writer',
+                    'position' => 'Writer',
+                    'hierarchy' => 'staff',
+                    'reports_to_member_id' => $head->id,
+                ],
+                [
+                    'name' => 'Jordan Reporter',
+                    'position' => 'Writer',
+                    'hierarchy' => 'staff',
+                    'reports_to_member_id' => $head->id,
+                    'bio' => 'A member of the editorial team.',
+                    'photo' => UploadedFile::fake()->image('jordan.png'),
+                ],
+            ],
         ])->assertRedirect(route('staff.editorial-boards.show', $board));
 
         $member = $board->members()->where('name', 'Jordan Reporter')->firstOrFail();
+        $secondWriter = $board->members()->where('name', 'Second Writer')->firstOrFail();
+        $this->assertSame(0, $secondWriter->display_order);
+        $this->assertSame(1, $member->display_order);
         $this->assertSame(
             1,
             EditorialBoardPosition::query()->where('title', 'Writer')->where('hierarchy', 'staff')->count()
@@ -700,7 +749,18 @@ class PublicationTest extends TestCase
         );
         $this->get(route('staff.editorial-boards.members.edit', [$board, $member]))
             ->assertOk()
-            ->assertSee('Edit board member');
+            ->assertSee('Edit board member')
+            ->assertSee('id="action-success-dialog"', false)
+            ->assertSee('2 editorial board members were added.')
+            ->assertDontSee('staff-notice');
+        $this->get(route('staff.editorial-boards.show', $board))
+            ->assertOk()
+            ->assertSee('Heads &amp; teams', false)
+            ->assertSee('data-member-sort-group', false)
+            ->assertSee('data-drag-handle', false)
+            ->assertSee('data-move-member="up"', false)
+            ->assertSee('data-confirm-title="Remove board member?"', false)
+            ->assertSee('data-confirm-action="Yes, remove member"', false);
         $originalPhotoPath = $member->photo_path;
         Storage::disk('public')->assertExists($originalPhotoPath);
         $this->assertDatabaseHas('editorial_activities', [
@@ -715,11 +775,26 @@ class PublicationTest extends TestCase
             ->assertSee('Head Writer team')
             ->assertSee('Jordan Reporter');
 
+        $this->putJson(route('staff.editorial-boards.members.reorder', $board), [
+            'hierarchy' => 'staff',
+            'reports_to_member_id' => $head->id,
+            'member_ids' => [$member->id, $secondWriter->id],
+        ])
+            ->assertOk()
+            ->assertJson(['message' => 'Member order saved.']);
+        $this->assertSame(0, $member->fresh()->display_order);
+        $this->assertSame(1, $secondWriter->fresh()->display_order);
+
+        $this->putJson(route('staff.editorial-boards.members.reorder', $board), [
+            'hierarchy' => 'staff',
+            'reports_to_member_id' => $head->id,
+            'member_ids' => [$member->id, $secondWriter->id, $head->id],
+        ])->assertUnprocessable();
+
         $this->put(route('staff.editorial-boards.members.update', [$board, $head]), [
             'name' => 'Head Reporter',
             'position' => 'Head Writer',
             'hierarchy' => 'staff',
-            'display_order' => 0,
         ])->assertSessionHasErrors('hierarchy');
         $this->assertSame('head', $head->refresh()->hierarchy);
 
@@ -729,7 +804,6 @@ class PublicationTest extends TestCase
             'hierarchy' => 'staff',
             'reports_to_member_id' => $head->id,
             'bio' => '',
-            'display_order' => 0,
             'remove_photo' => '1',
         ])->assertRedirect(route('staff.editorial-boards.show', $board));
 
@@ -741,6 +815,12 @@ class PublicationTest extends TestCase
         $this->delete(route('staff.editorial-boards.members.destroy', [$board, $member]))
             ->assertRedirect(route('staff.editorial-boards.show', $board));
         $this->assertDatabaseMissing('editorial_board_members', ['id' => $member->id]);
+        $this->assertSame(0, $secondWriter->fresh()->display_order);
+
+        $this->delete(route('staff.editorial-boards.members.destroy', [$board, $head]))
+            ->assertRedirect(route('staff.editorial-boards.show', $board));
+        $this->assertNull($secondWriter->fresh()->reports_to_member_id);
+        $this->assertSame(0, $secondWriter->fresh()->display_order);
     }
 
     public function test_only_editorial_staff_can_manage_editorial_board_archives(): void

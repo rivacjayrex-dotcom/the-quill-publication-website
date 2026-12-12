@@ -1,12 +1,12 @@
 @extends('layouts.publication')
 
-@section('title', 'Editorial Board')
-@section('meta_description', 'Meet The Quill editorial board and explore the publication’s board archives.')
+@section('title', 'Editorial Board & Staff')
+@section('meta_description', 'Meet The Quill editorial board & staff. Explore the publication’s board archives.')
 
 @section('content')
 <section class="board-intro wrap">
     <span class="eyebrow">The people behind the stories</span>
-    <h1>Editorial Board</h1>
+    <h1>Editorial Board & Staff</h1>
     <p>Meet the student journalists and staff who shape each edition of The Quill.</p>
 
     @if ($boards->isNotEmpty())
@@ -60,7 +60,7 @@
                         <h3 id="board-heads" class="board-hierarchy-title">Heads &amp; their teams</h3>
                         @foreach ($heads as $head)
                             <section class="board-team-group" aria-label="{{ $head->position->title }} team">
-                                <div class="board-member-grid board-head-grid">
+                                <div class="board-member-grid">
                                     @include('publication.partials.board-member-card', ['member' => $head])
                                 </div>
                                 @if ($head->teamMembers->isNotEmpty())

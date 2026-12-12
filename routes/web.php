@@ -35,6 +35,8 @@ Route::middleware(['auth', 'editorial'])->prefix('staff')->name('staff.')->group
         ->name('editorial-boards.members.create');
     Route::post('/editorial-boards/{editorialBoard}/members', [StaffEditorialBoardMemberController::class, 'store'])
         ->name('editorial-boards.members.store');
+    Route::put('/editorial-boards/{editorialBoard}/members/reorder', [StaffEditorialBoardMemberController::class, 'reorder'])
+        ->name('editorial-boards.members.reorder');
     Route::get('/editorial-boards/{editorialBoard}/members/{member}/edit', [StaffEditorialBoardMemberController::class, 'edit'])
         ->name('editorial-boards.members.edit');
     Route::put('/editorial-boards/{editorialBoard}/members/{member}', [StaffEditorialBoardMemberController::class, 'update'])
