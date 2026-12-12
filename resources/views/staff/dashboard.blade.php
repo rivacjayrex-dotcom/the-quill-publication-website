@@ -41,6 +41,120 @@
             <strong>{{ $counts->get('draft', 0) }}</strong>
             <span class="staff-stat-foot">Keep shaping your stories <span aria-hidden="true">→</span></span>
         </a>
+        <a class="staff-stat-card" href="{{ route('staff.posts.index', ['status' => 'scheduled']) }}">
+            <span class="staff-stat-icon staff-stat-icon-scheduled" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="3.75" y="5.75" width="16.5" height="14.5" rx="1.5"/><path d="M8 3.75v4M16 3.75v4M4 10h16M12 13v3l2 1"/></svg>
+            </span>
+            <span class="staff-stat-label">Scheduled</span>
+            <strong>{{ $counts->get('scheduled', 0) }}</strong>
+            <span class="staff-stat-foot">Set to publish later <span aria-hidden="true">→</span></span>
+        </a>
+    </div>
+
+    <section class="staff-panel staff-analytics-panel" id="staff-analytics" aria-labelledby="analytics-heading">
+        <div class="staff-panel-heading">
+            <div>
+                <span class="staff-eyebrow">Reader interest</span>
+                <h2 id="analytics-heading">Story readership</h2>
+            </div>
+            <span class="staff-analytics-total">{{ number_format($viewTotal30Days) }} views <small>in the last 30 days</small></span>
+        </div>
+        <div class="staff-analytics-grid">
+            <div class="staff-views-chart" role="img" aria-label="Daily story views during the last 14 days">
+                @foreach ($dailyViews as $day)
+                    @php($barHeight = $day['views'] > 0 ? max(8, (int) round($day['views'] / $maxDailyViews * 100)) : 3)
+                    <div class="staff-chart-column" aria-label="{{ $day['date']->format('M j') }}: {{ $day['views'] }} views">
+                        <span class="staff-chart-value">{{ $day['views'] ?: '' }}</span>
+                        <div class="staff-chart-track"><span style="height: {{ $barHeight }}%"></span></div>
+                        <time datetime="{{ $day['date']->toDateString() }}">{{ $day['date']->format('j') }}</time>
+                    </div>
+                @endforeach
+            </div>
+            <div class="staff-top-stories">
+                <h3>Most-read stories</h3>
+                @forelse ($topStories as $story)
+                    <a class="staff-top-story" href="{{ route('staff.articles.edit', ['article' => $story, 'status' => 'published']) }}">
+                        <span><strong>{{ $story->title }}</strong><small>{{ $story->section->name }}</small></span>
+                        <b>{{ number_format($story->recent_views ?? 0) }}</b>
+                    </a>
+                @empty
+                    <p class="staff-quiet-note">Published stories will show up here as readers visit them.</p>
+                @endforelse
+            </div>
+        </div>
+        <p class="staff-analytics-note">Daily totals are anonymous aggregate page views. No IP addresses, accounts, or tracking cookies are stored.</p>
+    </section>
+
+    <div class="staff-dashboard-columns">
+        <section class="staff-panel staff-activity-panel" aria-labelledby="activity-heading">
+            <div class="staff-panel-heading">
+                <div>
+                    <span class="staff-eyebrow">The newsroom pulse</span>
+                    <h2 id="activity-heading">Recent activity</h2>
+                </div>
+                <a class="staff-text-link" href="{{ route('staff.activity.index') }}">View all <span aria-hidden="true">→</span></a>
+            </div>
+            @forelse ($activities as $activity)
+                <div class="staff-activity-item">
+                    <span class="staff-activity-marker" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>
+                    </span>
+                    <div class="staff-activity-copy">
+                        <p><strong>{{ $activity->actor?->name ?? 'Newsroom system' }}</strong>
+                            @switch($activity->action)
+                                @case('created') created a draft @break
+                                @case('submitted_for_review') sent a story for review @break
+                                @case('published') published a story @break
+                                @case('scheduled') scheduled a story @break
+                                @case('updated') updated a story @break
+                                @case('status_changed') changed a story’s status @break
+                                @case('deleted') deleted a story @break
+                                @case('auto_published') automatically published a story @break
+                                @case('profile_updated') updated their profile @break
+                                @case('password_changed') changed their password @break
+                                @case('signed_in') signed in @break
+                                @case('signed_out') signed out @break
+                                @case('board_created') created an editorial board @break
+                                @case('board_updated') updated an editorial board @break
+                                @case('board_member_created') added a board member @break
+                                @case('board_member_updated') updated a board member @break
+                                @case('board_member_deleted') removed a board member @break
+                                @default performed a newsroom action
+                            @endswitch
+                        </p>
+                        @if ($activity->article_title)<span class="staff-activity-article">{{ $activity->article_title }}</span>@endif
+                        @if ($activity->subject)<span class="staff-activity-article">{{ $activity->subject }}</span>@endif
+                        <time datetime="{{ $activity->created_at->toIso8601String() }}">{{ $activity->created_at->diffForHumans() }}</time>
+                    </div>
+                </div>
+            @empty
+                <p class="staff-quiet-note">Publishing and account events will appear here.</p>
+            @endforelse
+        </section>
+
+        <section class="staff-panel staff-upcoming-panel" aria-labelledby="upcoming-heading">
+            <div class="staff-panel-heading">
+                <div>
+                    <span class="staff-eyebrow">Coming up</span>
+                    <h2 id="upcoming-heading">Scheduled stories</h2>
+                </div>
+                <a class="staff-text-link" href="{{ route('staff.calendar') }}">Calendar <span aria-hidden="true">→</span></a>
+            </div>
+            @forelse ($upcomingArticles as $article)
+                <a class="staff-upcoming-story" href="{{ route('staff.articles.edit', ['article' => $article, 'status' => 'scheduled']) }}">
+                    <span class="staff-upcoming-date">
+                        <strong>{{ $article->published_at->format('j') }}</strong>
+                        <small>{{ $article->published_at->format('M') }}</small>
+                    </span>
+                    <span class="staff-upcoming-copy"><strong>{{ $article->title }}</strong><small>{{ $article->section->name }} · {{ $article->published_at->format('g:i A') }}</small></span>
+                </a>
+            @empty
+                <div class="staff-empty-state staff-upcoming-empty">
+                    <div><h3>No upcoming stories</h3><p>Schedule an article to plan your next release.</p></div>
+                    <a class="staff-secondary-button" href="{{ route('staff.articles.create') }}">Schedule one</a>
+                </div>
+            @endforelse
+        </section>
     </div>
 
     <section class="staff-panel" aria-labelledby="recent-posts-heading">

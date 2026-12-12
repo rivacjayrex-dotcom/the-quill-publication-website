@@ -33,6 +33,18 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                     <span>Write a story</span>
                 </a>
+                <a @class(['staff-nav-link', 'is-active' => request()->routeIs('staff.calendar')]) href="{{ route('staff.calendar') }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.75" y="5.75" width="16.5" height="14.5" rx="1.5"/><path d="M8 3.75v4M16 3.75v4M4 10h16"/></svg>
+                    <span>Calendar</span>
+                </a>
+                <a @class(['staff-nav-link', 'is-active' => request()->routeIs('staff.activity.*')]) href="{{ route('staff.activity.index') }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+                    <span>Activity</span>
+                </a>
+                <a @class(['staff-nav-link', 'is-active' => request()->routeIs('staff.editorial-boards.*')]) href="{{ route('staff.editorial-boards.index') }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14 15a4.5 4.5 0 0 1 7.5 3"/></svg>
+                    <span>Editorial board</span>
+                </a>
                 <span class="staff-navigation-label staff-navigation-secondary">Account</span>
                 <a @class(['staff-nav-link', 'is-active' => request()->routeIs('staff.settings.*')]) href="{{ route('staff.settings.edit') }}">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.2 1.4-2.4 1.7.7a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.7 1.4 2.4-1.4 1.2a7 7 0 0 1-.1 1.8Z"/></svg>

@@ -7,6 +7,36 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Newsroom features
+
+The staff dashboard includes an editorial activity timeline, a publishing calendar, and readership metrics. Story views are stored as per-article daily totals for signed-out visitors only; the application does not store reader IP addresses, account identities, or tracking cookies for these metrics.
+
+### Scheduled publishing
+
+Scheduled release times use the application timezone, which defaults to `Asia/Manila`. Set `APP_TIMEZONE` in `.env` if your newsroom uses another timezone, then apply the database updates:
+
+```sh
+php artisan migrate
+```
+
+Laravel must run its scheduler for scheduled stories to publish automatically. For a local session, start this command and leave it running:
+
+```sh
+php artisan schedule:work
+```
+
+For a persistent Windows setup, create a Windows Task Scheduler task that runs every minute:
+
+- **Program:** `C:\xampp\php\php.exe`
+- **Arguments:** `artisan schedule:run`
+- **Start in:** the project directory (for example, `C:\xampp\htdocs\the-quill`)
+
+### Editorial board archives
+
+The public [Editorial Board archive](/editorial-board) displays the current board and past EDB years. Editorial staff can create board years and manage member names, positions, biographies, portrait photos, and display order from the newsroom’s **Editorial board** section. Run `php artisan migrate` to create the board tables. Portraits use Laravel’s public storage disk; run `php artisan storage:link` once if the project does not already have the public storage link.
+
+Board members are grouped into **Executives**, **Heads**, **Editorial staff**, and **Moderator / Adviser**. Assign staff members to a head to show them beneath that head on the public archive. Create head entries before assigning their team; members without a head assignment appear under Editorial staff. Positions and their hierarchy are stored once in the `editorial_board_positions` lookup table, with board members referencing a position by ID.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

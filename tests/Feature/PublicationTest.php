@@ -3,6 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Article;
+use App\Models\ArticleDailyView;
+use App\Models\EditorialActivity;
+use App\Models\EditorialBoard;
+use App\Models\EditorialBoardPosition;
 use App\Models\Section;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -153,6 +157,8 @@ class PublicationTest extends TestCase
                 'Layout By:',
                 'Illustration By:',
             ], false)
+            ->assertSee('id="scheduled_at"', false)
+            ->assertSee('>Scheduled</option>', false)
             ->assertDontSee('Featured image URL');
     }
 
@@ -414,5 +420,352 @@ class PublicationTest extends TestCase
         $staff->refresh();
         $this->assertSame('Updated Moderator', $staff->name);
         $this->assertTrue(Hash::check('new-secure-password-2026', $staff->password));
+    }
+
+    public function test_story_views_are_stored_as_anonymous_daily_aggregates(): void
+    {
+        $this->seed();
+        $author = User::create([
+            'name' => 'Analytics Writer',
+            'email' => 'analytics-writer@example.com',
+            'password' => 'a-unique-password',
+            'role' => 'writer',
+        ]);
+        $section = Section::where('slug', 'campus-news')->firstOrFail();
+        $article = Article::create([
+            'author_id' => $author->id,
+            'section_id' => $section->id,
+            'status' => 'published',
+            'title' => 'A story for readership analytics',
+            'slug' => 'story-for-readership-analytics',
+            'body' => 'A public story whose visits are counted without identifying readers.',
+            'published_at' => now(),
+        ]);
+
+        $this->get(route('stories.show', $article->slug))->assertOk();
+        $this->assertSame(1, (int) ArticleDailyView::query()
+            ->where('article_id', $article->id)
+            ->whereDate('view_date', today())
+            ->value('views'));
+
+        $staff = User::create([
+            'name' => 'Analytics Moderator',
+            'email' => 'analytics-moderator@example.com',
+            'password' => 'a-unique-password',
+            'role' => 'moderator',
+        ]);
+        $this->actingAs($staff)->get(route('stories.show', $article->slug))->assertOk();
+        $this->assertSame(1, (int) ArticleDailyView::query()
+            ->where('article_id', $article->id)
+            ->whereDate('view_date', today())
+            ->value('views'));
+    }
+
+    public function test_scheduled_stories_publish_when_their_release_time_arrives(): void
+    {
+        $this->seed();
+        $staff = User::create([
+            'name' => 'Scheduling Moderator',
+            'email' => 'scheduling-moderator@example.com',
+            'password' => 'a-unique-password',
+            'role' => 'moderator',
+        ]);
+        $section = Section::where('slug', 'campus-news')->firstOrFail();
+        $releaseAt = now()->addDay()->startOfMinute();
+
+        $this->actingAs($staff)
+            ->post(route('staff.articles.store'), [
+                'title' => 'A scheduled campus report',
+                'section_id' => $section->id,
+                'body' => 'A campus report that will be released automatically at its scheduled time.',
+                'status' => 'scheduled',
+                'scheduled_at' => $releaseAt->format('Y-m-d\TH:i'),
+            ])
+            ->assertRedirect();
+
+        $article = Article::where('slug', 'a-scheduled-campus-report')->firstOrFail();
+        $this->assertSame('scheduled', $article->status);
+        $this->assertDatabaseHas('editorial_activities', [
+            'action' => 'scheduled',
+            'article_id' => $article->id,
+            'article_title' => $article->title,
+        ]);
+        $this->get(route('stories.show', $article->slug))->assertNotFound();
+
+        $article->published_at = now()->subMinute();
+        $article->save();
+        $this->artisan('articles:publish-scheduled')->assertExitCode(0);
+
+        $article->refresh();
+        $this->assertSame('published', $article->status);
+        $this->get(route('stories.show', $article->slug))->assertOk();
+        $this->assertDatabaseHas('editorial_activities', [
+            'action' => 'auto_published',
+            'article_id' => $article->id,
+        ]);
+    }
+
+    public function test_calendar_and_activity_pages_show_scheduled_editorial_work(): void
+    {
+        $this->seed();
+        $staff = User::create([
+            'name' => 'Calendar Moderator',
+            'email' => 'calendar-moderator@example.com',
+            'password' => 'a-unique-password',
+            'role' => 'moderator',
+        ]);
+        $section = Section::where('slug', 'campus-news')->firstOrFail();
+        $releaseAt = now()->addDays(3);
+        $article = Article::create([
+            'author_id' => $staff->id,
+            'section_id' => $section->id,
+            'status' => 'scheduled',
+            'title' => 'Calendar scheduled feature',
+            'slug' => 'calendar-scheduled-feature',
+            'body' => 'A feature scheduled to appear on the newsroom publishing calendar.',
+            'published_at' => $releaseAt,
+        ]);
+        EditorialActivity::create([
+            'actor_id' => $staff->id,
+            'article_id' => $article->id,
+            'article_title' => $article->title,
+            'action' => 'scheduled',
+        ]);
+
+        $this->actingAs($staff)
+            ->get(route('staff.calendar', ['month' => $releaseAt->format('Y-m')]))
+            ->assertOk()
+            ->assertSee('Publishing calendar')
+            ->assertSee($article->title);
+
+        $this->get(route('staff.activity.index'))
+            ->assertOk()
+            ->assertSee('Editorial activity')
+            ->assertSee($article->title)
+            ->assertSee('scheduled a story');
+    }
+
+    public function test_public_editorial_board_displays_the_current_and_historical_archives_in_order(): void
+    {
+        $currentBoard = EditorialBoard::create(['year' => 2026, 'is_current' => true]);
+        $historicalBoard = EditorialBoard::create(['year' => 2025, 'is_current' => false]);
+        $currentBoard->members()->create([
+            'name' => 'Zed Editor',
+            'position_id' => $this->boardPosition('Photojournalist', 'staff')->id,
+            'display_order' => 2,
+        ]);
+        $currentBoard->members()->create([
+            'name' => 'Ari Editor',
+            'position_id' => $this->boardPosition('Editor-in-Chief', 'executive')->id,
+            'display_order' => 1,
+        ]);
+        $head = $currentBoard->members()->create([
+            'name' => 'Writer Lead',
+            'position_id' => $this->boardPosition('Head Writer', 'head')->id,
+            'display_order' => 0,
+        ]);
+        $currentBoard->members()->create([
+            'name' => 'Writer One',
+            'position_id' => $this->boardPosition('Writer', 'staff')->id,
+            'reports_to_member_id' => $head->id,
+            'display_order' => 0,
+        ]);
+        $currentBoard->members()->create([
+            'name' => 'Publication Adviser',
+            'position_id' => $this->boardPosition('Moderator/Adviser', 'adviser')->id,
+            'display_order' => 0,
+        ]);
+        $historicalBoard->members()->create([
+            'name' => 'Former Editor',
+            'position_id' => $this->boardPosition('Editor', 'staff')->id,
+            'display_order' => 0,
+        ]);
+
+        $this->get(route('editorial-board.index'))
+            ->assertOk()
+            ->assertSee('Editorial Board')
+            ->assertSee('EDB 2026')
+            ->assertSee('Current board')
+            ->assertSeeInOrder([
+                'Executives',
+                'Ari Editor',
+                'Heads & their teams',
+                'Writer Lead',
+                'Writer One',
+                'Editorial staff',
+                'Zed Editor',
+                'Moderator / Adviser',
+                'Publication Adviser',
+            ])
+            ->assertSee('Head Writer team')
+            ->assertDontSee('Former Editor');
+
+        $this->get(route('editorial-board.index', ['year' => 2025]))
+            ->assertOk()
+            ->assertSee('EDB 2025')
+            ->assertSee('Former Editor')
+            ->assertDontSee('Ari Editor');
+    }
+
+    public function test_public_editorial_board_uses_an_empty_state_until_staff_add_real_people(): void
+    {
+        $this->get(route('editorial-board.index'))
+            ->assertOk()
+            ->assertSee('Editorial board archives are coming soon')
+            ->assertDontSee('Ari Editor');
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Editorial Board')
+            ->assertDontSee('Meet EDB');
+    }
+
+    public function test_editorial_staff_can_manage_board_years_members_and_portrait_photos(): void
+    {
+        $this->seed();
+        Storage::fake('public');
+        $staff = User::create([
+            'name' => 'Board Moderator',
+            'email' => 'board-moderator@example.com',
+            'password' => 'a-unique-password',
+            'role' => 'moderator',
+        ]);
+
+        $this->actingAs($staff)
+            ->post(route('staff.editorial-boards.store'), ['year' => 2025, 'is_current' => '1'])
+            ->assertRedirect();
+        $previousBoard = EditorialBoard::where('year', 2025)->firstOrFail();
+        $this->get(route('staff.editorial-boards.edit', $previousBoard))
+            ->assertOk()
+            ->assertSee('Edit board year');
+
+        $this->post(route('staff.editorial-boards.store'), ['year' => 2026, 'is_current' => '1'])
+            ->assertRedirect();
+        $board = EditorialBoard::where('year', 2026)->firstOrFail();
+        $this->get(route('staff.editorial-boards.create'))
+            ->assertOk()
+            ->assertSee('Create a board year');
+        $previousBoard->refresh();
+        $this->assertFalse($previousBoard->is_current);
+        $this->assertTrue($board->is_current);
+
+        $this->get(route('staff.editorial-boards.show', $board))
+            ->assertOk()
+            ->assertSee('EDB 2026')
+            ->assertSee('No members added');
+        $this->get(route('staff.editorial-boards.members.create', $board))
+            ->assertOk()
+            ->assertSee('Add a board member')
+            ->assertSee('Associate Editor-in-Chief')
+            ->assertSee('Head Photojournalist')
+            ->assertSee('Photojournalist (PJ)')
+            ->assertSee('Moderator/Adviser');
+
+        $this->post(route('staff.editorial-boards.members.store', $board), [
+            'name' => 'Head Reporter',
+            'position' => 'Head Writer',
+            'hierarchy' => 'head',
+            'display_order' => 0,
+        ])->assertRedirect(route('staff.editorial-boards.show', $board));
+        $head = $board->members()
+            ->whereHas('position', fn ($query) => $query->where('hierarchy', 'head'))
+            ->firstOrFail();
+
+        $this->post(route('staff.editorial-boards.members.store', $board), [
+            'name' => 'Second Writer',
+            'position' => 'Writer',
+            'hierarchy' => 'staff',
+            'reports_to_member_id' => $head->id,
+            'display_order' => 2,
+        ])->assertRedirect(route('staff.editorial-boards.show', $board));
+
+        $this->post(route('staff.editorial-boards.members.store', $board), [
+            'name' => 'Jordan Reporter',
+            'position' => 'Writer',
+            'hierarchy' => 'staff',
+            'reports_to_member_id' => $head->id,
+            'bio' => 'A member of the editorial team.',
+            'display_order' => 1,
+            'photo' => UploadedFile::fake()->image('jordan.png'),
+        ])->assertRedirect(route('staff.editorial-boards.show', $board));
+
+        $member = $board->members()->where('name', 'Jordan Reporter')->firstOrFail();
+        $this->assertSame(
+            1,
+            EditorialBoardPosition::query()->where('title', 'Writer')->where('hierarchy', 'staff')->count()
+        );
+        $this->assertSame(
+            2,
+            $board->members()->whereHas('position', fn ($query) => $query->where('title', 'Writer'))->count()
+        );
+        $this->get(route('staff.editorial-boards.members.edit', [$board, $member]))
+            ->assertOk()
+            ->assertSee('Edit board member');
+        $originalPhotoPath = $member->photo_path;
+        Storage::disk('public')->assertExists($originalPhotoPath);
+        $this->assertDatabaseHas('editorial_activities', [
+            'action' => 'board_member_created',
+            'subject' => 'Jordan Reporter — Writer (EDB 2026)',
+        ]);
+
+        $this->get(route('editorial-board.index', ['year' => 2026]))
+            ->assertOk()
+            ->assertSee('Head Reporter')
+            ->assertSee('Jordan Reporter')
+            ->assertSee('Head Writer team')
+            ->assertSee('Jordan Reporter');
+
+        $this->put(route('staff.editorial-boards.members.update', [$board, $head]), [
+            'name' => 'Head Reporter',
+            'position' => 'Head Writer',
+            'hierarchy' => 'staff',
+            'display_order' => 0,
+        ])->assertSessionHasErrors('hierarchy');
+        $this->assertSame('head', $head->refresh()->hierarchy);
+
+        $this->put(route('staff.editorial-boards.members.update', [$board, $member]), [
+            'name' => 'Jordan Lee',
+            'position' => 'Writer',
+            'hierarchy' => 'staff',
+            'reports_to_member_id' => $head->id,
+            'bio' => '',
+            'display_order' => 0,
+            'remove_photo' => '1',
+        ])->assertRedirect(route('staff.editorial-boards.show', $board));
+
+        $member->refresh();
+        $this->assertSame('Jordan Lee', $member->name);
+        $this->assertNull($member->photo_path);
+        Storage::disk('public')->assertMissing($originalPhotoPath);
+
+        $this->delete(route('staff.editorial-boards.members.destroy', [$board, $member]))
+            ->assertRedirect(route('staff.editorial-boards.show', $board));
+        $this->assertDatabaseMissing('editorial_board_members', ['id' => $member->id]);
+    }
+
+    public function test_only_editorial_staff_can_manage_editorial_board_archives(): void
+    {
+        $this->get(route('staff.editorial-boards.index'))
+            ->assertRedirect(route('login'));
+
+        $this->seed();
+        $legacyWriter = User::create([
+            'name' => 'Legacy Writer',
+            'email' => 'board-legacy-writer@example.com',
+            'password' => 'a-unique-password',
+            'role' => 'writer',
+        ]);
+
+        $this->actingAs($legacyWriter)
+            ->get(route('staff.editorial-boards.index'))
+            ->assertForbidden();
+    }
+
+    private function boardPosition(string $title, string $hierarchy): EditorialBoardPosition
+    {
+        return EditorialBoardPosition::query()->firstOrCreate([
+            'title' => $title,
+            'hierarchy' => $hierarchy,
+        ]);
     }
 }

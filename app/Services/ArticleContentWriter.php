@@ -8,6 +8,7 @@ use App\Models\Contributor;
 use App\Models\CreditType;
 use App\Models\Tag;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -51,6 +52,13 @@ class ArticleContentWriter
         $featuredImageUrl = $storedImagePath || $removeFeaturedImage
             ? null
             : ($attributes['featured_image_url'] ?? $article?->featured_image_url);
+        $publishedAt = match ($status) {
+            'scheduled' => Carbon::parse($attributes['scheduled_at'], config('app.timezone')),
+            'published' => $article?->status === 'scheduled'
+                ? now()
+                : ($article?->published_at ?? now()),
+            default => null,
+        };
 
         $data = [
             'author_id' => $article?->author_id ?? $user->id,
@@ -62,7 +70,7 @@ class ArticleContentWriter
             'body' => $attributes['body'],
             'featured_image_url' => $featuredImageUrl,
             'featured_image_path' => $featuredImagePath,
-            'published_at' => $status === 'published' ? ($article?->published_at ?? now()) : null,
+            'published_at' => $publishedAt,
         ];
 
         try {

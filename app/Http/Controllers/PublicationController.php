@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Article;
+use App\Models\ArticleDailyView;
+use App\Models\EditorialBoard;
 use App\Models\Section;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PublicationController extends Controller
@@ -22,7 +25,31 @@ class PublicationController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('publication.home', compact('stories', 'sections'));
+        $editorialBoard = EditorialBoard::query()
+            ->with('members.position')
+            ->orderByDesc('is_current')
+            ->orderByDesc('year')
+            ->first();
+
+        return view('publication.home', compact('stories', 'sections', 'editorialBoard'));
+    }
+
+    public function editorialBoard(Request $request): View
+    {
+        $validated = $request->validate([
+            'year' => ['nullable', 'integer', Rule::exists('editorial_boards', 'year')],
+        ]);
+        $boards = EditorialBoard::query()
+            ->with(['members.position', 'members.teamMembers.position'])
+            ->withCount('members')
+            ->orderByDesc('year')
+            ->get();
+        $currentBoard = $boards->firstWhere('is_current', true) ?? $boards->first();
+        $board = isset($validated['year'])
+            ? $boards->firstWhere('year', (int) $validated['year'])
+            : $currentBoard;
+
+        return view('publication.editorial-board', compact('boards', 'board', 'currentBoard'));
     }
 
     public function section(Section $section): View
@@ -42,6 +69,14 @@ class PublicationController extends Controller
             ->with(['section', 'tags', 'credits.creditType', 'credits.contributor'])
             ->where('slug', $slug)
             ->firstOrFail();
+
+        if (auth()->guest()) {
+            $dailyView = ArticleDailyView::query()->firstOrCreate(
+                ['article_id' => $article->id, 'view_date' => today()->toDateString()],
+                ['views' => 0]
+            );
+            $dailyView->increment('views');
+        }
 
         $relatedStories = Article::published()
             ->with(['section'])

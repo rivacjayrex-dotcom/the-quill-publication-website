@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\EditorialActivity;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,12 +33,20 @@ class StaffSessionController extends Controller
         }
 
         $request->session()->regenerate();
+        EditorialActivity::create([
+            'actor_id' => $request->user()->id,
+            'action' => 'signed_in',
+        ]);
 
         return redirect()->intended(route('staff.dashboard'));
     }
 
     public function destroy(Request $request): RedirectResponse
     {
+        EditorialActivity::create([
+            'actor_id' => $request->user()->id,
+            'action' => 'signed_out',
+        ]);
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

@@ -83,6 +83,26 @@
         </div>
     </div>
 </section>
+
+@if ($editorialBoard)
+    <section class="home-board-section">
+        <div class="wrap home-board-inner">
+            <div>
+                <span class="eyebrow">The people behind the publication</span>
+                <h2>Meet EDB {{ $editorialBoard->year }}</h2>
+                <p>Get to know the editors and staff who bring The Quill to life.</p>
+            </div>
+            <div class="home-board-people">
+                @forelse ($editorialBoard->members->take(4) as $member)
+                    <span><strong>{{ $member->name }}</strong><small>{{ $member->position->title }}</small></span>
+                @empty
+                    <span><strong>Board members coming soon</strong><small>Our editorial team will be introduced here.</small></span>
+                @endforelse
+                <a class="text-link" href="{{ route('editorial-board.index', ['year' => $editorialBoard->year]) }}">Meet the whole board <span>↗</span></a>
+            </div>
+        </div>
+    </section>
+@endif
 @endsection
 
 @push('scripts')

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Article;
 use App\Models\CreditType;
+use App\Models\EditorialActivity;
 use App\Models\Section;
 use App\Services\ArticleContentWriter;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,7 +20,7 @@ class StaffArticleController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
             'section' => ['nullable', 'string', Rule::exists('sections', 'slug')],
-            'status' => ['nullable', Rule::in(['published', 'review', 'draft'])],
+            'status' => ['nullable', Rule::in(['published', 'review', 'draft', 'scheduled'])],
         ]);
         $search = trim($filters['q'] ?? '');
         $selectedSection = $filters['section'] ?? '';
@@ -40,7 +41,8 @@ class StaffArticleController extends Controller
 
         $articles = $query
             ->when($status === 'published', fn (Builder $query) => $query->latest('published_at'))
-            ->when($status !== 'published', fn (Builder $query) => $query->latest('updated_at'))
+            ->when($status === 'scheduled', fn (Builder $query) => $query->orderBy('published_at'))
+            ->when(in_array($status, ['review', 'draft'], true), fn (Builder $query) => $query->latest('updated_at'))
             ->paginate(15)
             ->withQueryString();
 
@@ -49,6 +51,7 @@ class StaffArticleController extends Controller
             'published' => Article::published()->count(),
             'review' => Article::query()->where('status', 'review')->count(),
             'draft' => Article::query()->where('status', 'draft')->count(),
+            'scheduled' => Article::query()->where('status', 'scheduled')->count(),
         ];
 
         return view('staff.posts.index', compact('articles', 'sections', 'search', 'selectedSection', 'status', 'statusCounts'));
@@ -76,6 +79,13 @@ class StaffArticleController extends Controller
             $validated['tags'] ?? '',
             $request->file('featured_image')
         );
+        $action = match ($article->status) {
+            'published' => 'published',
+            'scheduled' => 'scheduled',
+            'review' => 'submitted_for_review',
+            default => 'created',
+        };
+        $this->recordActivity($request, $action, $article);
 
         return redirect()->route('staff.articles.edit', ['article' => $article, 'status' => $article->status])
             ->with('status', 'Your story has been saved.');
@@ -85,7 +95,7 @@ class StaffArticleController extends Controller
     {
         $this->authorizeArticle($request, $article, 'view');
         $returnStatus = $request->query('status', 'published');
-        abort_unless(in_array($returnStatus, ['published', 'review', 'draft'], true), 404);
+        abort_unless(in_array($returnStatus, ['published', 'review', 'draft', 'scheduled'], true), 404);
 
         $article->load(['tags', 'credits.creditType', 'credits.contributor']);
         $creditValues = $article->credits
@@ -106,6 +116,7 @@ class StaffArticleController extends Controller
     public function update(Request $request, Article $article, ArticleContentWriter $writer): RedirectResponse
     {
         $this->authorizeArticle($request, $article, 'update');
+        $previousStatus = $article->status;
         $validated = $this->validated($request);
         $writer->save(
             $article,
@@ -114,6 +125,15 @@ class StaffArticleController extends Controller
             $validated['tags'] ?? '',
             $request->file('featured_image')
         );
+        $action = $previousStatus === $article->status
+            ? 'updated'
+            : match ($article->status) {
+                'published' => 'published',
+                'scheduled' => 'scheduled',
+                'review' => 'submitted_for_review',
+                default => 'status_changed',
+            };
+        $this->recordActivity($request, $action, $article);
 
         return redirect()->route('staff.articles.edit', ['article' => $article, 'status' => $article->status])
             ->with('status', 'Your story has been updated.');
@@ -122,6 +142,7 @@ class StaffArticleController extends Controller
     public function destroy(Request $request, Article $article): RedirectResponse
     {
         $this->authorizeArticle($request, $article, 'delete');
+        $this->recordActivity($request, 'deleted', $article);
         $article->delete();
 
         return redirect()->route('staff.dashboard')->with('status', 'The story has been deleted.');
@@ -136,7 +157,8 @@ class StaffArticleController extends Controller
             'body' => ['required', 'string', 'min:20'],
             'featured_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'remove_featured_image' => ['nullable', 'boolean'],
-            'status' => ['required', Rule::in(['draft', 'review', 'published'])],
+            'status' => ['required', Rule::in(['draft', 'review', 'published', 'scheduled'])],
+            'scheduled_at' => ['nullable', 'required_if:status,scheduled', 'date', 'after:now'],
             'tags' => ['nullable', 'string', 'max:500'],
             'credits' => ['sometimes', 'array:words-by,photojournalists,layout-by,illustration-by'],
             'credits.*' => ['nullable', 'string', 'max:255'],
@@ -146,5 +168,15 @@ class StaffArticleController extends Controller
     private function authorizeArticle(Request $request, Article $article, string $ability): void
     {
         abort_unless($request->user()->can($ability, $article), 403);
+    }
+
+    private function recordActivity(Request $request, string $action, Article $article): void
+    {
+        EditorialActivity::create([
+            'actor_id' => $request->user()->id,
+            'article_id' => $article->id,
+            'article_title' => $article->title,
+            'action' => $action,
+        ]);
     }
 }

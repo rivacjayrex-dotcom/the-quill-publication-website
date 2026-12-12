@@ -17,7 +17,7 @@
     </div>
 
     <nav class="staff-post-tabs" aria-label="Filter stories by status">
-        @foreach (['published' => 'Published', 'review' => 'In review', 'draft' => 'Drafts'] as $tabStatus => $tabLabel)
+        @foreach (['published' => 'Published', 'scheduled' => 'Scheduled', 'review' => 'In review', 'draft' => 'Drafts'] as $tabStatus => $tabLabel)
             <a @class(['staff-post-tab', 'is-active' => $status === $tabStatus]) href="{{ route('staff.posts.index', ['status' => $tabStatus]) }}" @if ($status === $tabStatus) aria-current="page" @endif>
                 <span>{{ $tabLabel }}</span><strong>{{ $statusCounts[$tabStatus] }}</strong>
             </a>
@@ -55,7 +55,7 @@
                 <svg viewBox="0 0 24 24"><path d="M5 3.75h14A1.25 1.25 0 0 1 20.25 5v14A1.25 1.25 0 0 1 19 20.25H5A1.25 1.25 0 0 1 3.75 19V5A1.25 1.25 0 0 1 5 3.75Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
             </span>
             <div>
-                <h2>{{ $search !== '' || $selectedSection !== '' ? 'No stories match these filters' : ($status === 'published' ? 'Nothing published yet' : ($status === 'review' ? 'No stories in review' : 'No drafts yet')) }}</h2>
+                <h2>{{ $search !== '' || $selectedSection !== '' ? 'No stories match these filters' : ($status === 'published' ? 'Nothing published yet' : ($status === 'scheduled' ? 'No stories scheduled' : ($status === 'review' ? 'No stories in review' : 'No drafts yet'))) }}</h2>
                 <p>{{ $search !== '' || $selectedSection !== '' ? 'Try another search or clear the filters.' : 'Stories in this section will appear here for the whole newsroom.' }}</p>
             </div>
             @if ($search !== '' || $selectedSection !== '')
@@ -76,7 +76,7 @@
                         <td><span class="staff-section-pill">{{ $article->section->name }}</span></td>
                         <td>{{ $article->author->name }}</td>
                         <td><span class="staff-status-pill staff-status-{{ $article->status }}">{{ $article->articleStatus->name }}</span></td>
-                        <td>{{ ($status === 'published' ? $article->published_at : $article->updated_at)->format('M j, Y') }}</td>
+                        <td>{{ in_array($status, ['published', 'scheduled'], true) ? $article->published_at->format('M j, Y g:i A') : $article->updated_at->format('M j, Y') }}</td>
                         <td class="staff-post-actions">
                             <a class="staff-row-action" href="{{ route('staff.articles.edit', ['article' => $article, 'status' => $status]) }}">Edit <span aria-hidden="true">↗</span></a>
                             <a class="staff-icon-action" href="{{ route('stories.show', $article->slug) }}" target="_blank" rel="noopener" aria-label="View {{ $article->title }} on the publication" title="View on publication">

@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             ['slug' => 'draft', 'name' => 'Draft'],
             ['slug' => 'review', 'name' => 'In review'],
             ['slug' => 'published', 'name' => 'Published'],
+            ['slug' => 'scheduled', 'name' => 'Scheduled'],
         ], ['slug'], ['name']);
 
         foreach ([

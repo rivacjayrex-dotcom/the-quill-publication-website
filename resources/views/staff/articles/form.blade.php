@@ -4,7 +4,7 @@
 
 @section('content')
 <section class="staff-page wrap editor-page">
-    <a class="back-link" href="{{ route('staff.posts.index', ['status' => $returnStatus]) }}">← Back to {{ $returnStatus === 'review' ? 'stories in review' : $returnStatus.' posts' }}</a>
+    <a class="back-link" href="{{ route('staff.posts.index', ['status' => $returnStatus]) }}">← Back to {{ $returnStatus === 'review' ? 'stories in review' : ($returnStatus === 'scheduled' ? 'scheduled stories' : $returnStatus.' posts') }}</a>
     <div class="staff-heading">
         <div>
             <span class="eyebrow">The Quill / Article editor</span>
@@ -41,11 +41,23 @@
 
                 <label for="status">Status</label>
                 <select id="status" name="status" required>
-                    @foreach (['draft' => 'Draft', 'review' => 'In review', 'published' => 'Published'] as $value => $label)
+                    @foreach (['draft' => 'Draft', 'review' => 'In review', 'scheduled' => 'Scheduled', 'published' => 'Publish now'] as $value => $label)
                         <option value="{{ $value }}" @selected(old('status', $article->status) === $value)>{{ $label }}</option>
                     @endforeach
                 </select>
                 @error('status')<span class="field-error">{{ $message }}</span>@enderror
+
+                <div class="schedule-date-field" id="schedule-date-field">
+                    <label for="scheduled_at">Publish date and time</label>
+                    <input
+                        id="scheduled_at"
+                        name="scheduled_at"
+                        type="datetime-local"
+                        value="{{ old('scheduled_at', $article->status === 'scheduled' ? $article->published_at?->format('Y-m-d\TH:i') : '') }}"
+                    >
+                    <span class="photo-upload-help">Times use {{ config('app.timezone') }}.</span>
+                    @error('scheduled_at')<span class="field-error">{{ $message }}</span>@enderror
+                </div>
 
                 <label for="tags">Tags <span>Comma-separated</span></label>
                 <input id="tags" name="tags" value="{{ old('tags', $tagNames) }}" placeholder="student life, campus">
@@ -110,6 +122,21 @@
 <script>
     const featuredImageInput = document.getElementById('featured_image');
     const featuredImageFilename = document.getElementById('featured-image-filename');
+    const statusInput = document.getElementById('status');
+    const scheduleDateField = document.getElementById('schedule-date-field');
+    const scheduledAtInput = document.getElementById('scheduled_at');
+
+    const updateScheduleFields = () => {
+        const isScheduled = statusInput?.value === 'scheduled';
+        scheduleDateField.hidden = !isScheduled;
+        scheduledAtInput.required = isScheduled;
+    };
+
+    if (statusInput && scheduleDateField && scheduledAtInput) {
+        updateScheduleFields();
+        statusInput.addEventListener('change', updateScheduleFields);
+    }
+
     if (featuredImageInput && featuredImageFilename) {
         featuredImageInput.addEventListener('change', () => {
             featuredImageFilename.textContent = featuredImageInput.files.length

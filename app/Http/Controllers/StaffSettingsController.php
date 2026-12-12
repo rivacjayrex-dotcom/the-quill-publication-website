@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\EditorialActivity;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
@@ -30,6 +31,10 @@ class StaffSettingsController extends Controller
         }
 
         $user->save();
+        EditorialActivity::create([
+            'actor_id' => $user->id,
+            'action' => empty($validated['new_password']) ? 'profile_updated' : 'password_changed',
+        ]);
 
         return redirect()->route('staff.settings.edit')->with('status', 'Your account settings have been updated.');
     }

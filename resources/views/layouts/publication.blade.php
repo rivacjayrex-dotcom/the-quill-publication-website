@@ -27,6 +27,7 @@
                 @foreach ($navSections as $navSection)
                     <a href="{{ route('sections.show', $navSection) }}">{{ $navSection->name }}</a>
                 @endforeach
+                <a href="{{ route('editorial-board.index') }}">Editorial Board</a>
             </div>
             <form action="{{ route('search') }}" method="get" class="nav-search">
                 <label class="sr-only" for="nav-search">Search stories</label>

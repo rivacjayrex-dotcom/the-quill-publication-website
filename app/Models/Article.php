@@ -53,6 +53,11 @@ class Article extends Model
         return $this->hasMany(ArticleCredit::class);
     }
 
+    public function dailyViews(): HasMany
+    {
+        return $this->hasMany(ArticleDailyView::class);
+    }
+
     public function getFeaturedImageDisplayUrlAttribute(): ?string
     {
         return $this->featured_image_path
