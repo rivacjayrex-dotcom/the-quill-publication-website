@@ -1,12 +1,15 @@
-@extends('layouts.publication')
+@extends('layouts.staff')
 
 @section('title', $article->exists ? 'Edit story' : 'Write a story')
 
 @section('content')
 <section class="staff-page wrap editor-page">
-    <a class="back-link" href="{{ route('staff.dashboard') }}">← Back to newsroom</a>
+    <a class="back-link" href="{{ route('staff.posts.index', ['status' => $returnStatus]) }}">← Back to {{ $returnStatus === 'review' ? 'stories in review' : $returnStatus.' posts' }}</a>
     <div class="staff-heading">
-        <div><span class="eyebrow"><h1>{{ $article->exists ? 'Shape the story.' : 'Start a story.' }}</h1></span></div>
+        <div>
+            <span class="eyebrow">The Quill / Article editor</span>
+            <h1>{{ $article->exists ? 'Shape the story.' : 'Start a story.' }}</h1>
+        </div>
     </div>
     <form class="editor-form" action="{{ $article->exists ? route('staff.articles.update', $article) : route('staff.articles.store') }}" method="post" enctype="multipart/form-data">
         @csrf

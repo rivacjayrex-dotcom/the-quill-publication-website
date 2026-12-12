@@ -6,6 +6,7 @@ use App\Models\Article;
 use App\Models\CreditType;
 use App\Models\Section;
 use App\Services\ArticleContentWriter;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,6 +14,46 @@ use Illuminate\View\View;
 
 class StaffArticleController extends Controller
 {
+    public function index(Request $request): View
+    {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:120'],
+            'section' => ['nullable', 'string', Rule::exists('sections', 'slug')],
+            'status' => ['nullable', Rule::in(['published', 'review', 'draft'])],
+        ]);
+        $search = trim($filters['q'] ?? '');
+        $selectedSection = $filters['section'] ?? '';
+        $status = $filters['status'] ?? 'published';
+
+        $query = Article::query()
+            ->with(['articleStatus', 'author', 'section'])
+            ->when(
+                $status === 'published',
+                fn (Builder $query) => $query->published(),
+                fn (Builder $query) => $query->where('status', $status)
+            )
+            ->when($search !== '', fn (Builder $query) => $query->where('title', 'like', '%'.$search.'%'))
+            ->when($selectedSection !== '', fn (Builder $query) => $query->whereHas(
+                'section',
+                fn (Builder $query) => $query->where('slug', $selectedSection)
+            ));
+
+        $articles = $query
+            ->when($status === 'published', fn (Builder $query) => $query->latest('published_at'))
+            ->when($status !== 'published', fn (Builder $query) => $query->latest('updated_at'))
+            ->paginate(15)
+            ->withQueryString();
+
+        $sections = Section::query()->orderBy('name')->get();
+        $statusCounts = [
+            'published' => Article::published()->count(),
+            'review' => Article::query()->where('status', 'review')->count(),
+            'draft' => Article::query()->where('status', 'draft')->count(),
+        ];
+
+        return view('staff.posts.index', compact('articles', 'sections', 'search', 'selectedSection', 'status', 'statusCounts'));
+    }
+
     public function create(): View
     {
         return view('staff.articles.form', [
@@ -21,6 +62,7 @@ class StaffArticleController extends Controller
             'creditTypes' => CreditType::query()->orderBy('sort_order')->get(),
             'creditValues' => [],
             'tagNames' => '',
+            'returnStatus' => 'published',
         ]);
     }
 
@@ -35,12 +77,15 @@ class StaffArticleController extends Controller
             $request->file('featured_image')
         );
 
-        return redirect()->route('staff.articles.edit', $article)->with('status', 'Your story has been saved.');
+        return redirect()->route('staff.articles.edit', ['article' => $article, 'status' => $article->status])
+            ->with('status', 'Your story has been saved.');
     }
 
     public function edit(Request $request, Article $article): View
     {
         $this->authorizeArticle($request, $article, 'view');
+        $returnStatus = $request->query('status', 'published');
+        abort_unless(in_array($returnStatus, ['published', 'review', 'draft'], true), 404);
 
         $article->load(['tags', 'credits.creditType', 'credits.contributor']);
         $creditValues = $article->credits
@@ -54,6 +99,7 @@ class StaffArticleController extends Controller
             'creditTypes' => CreditType::query()->orderBy('sort_order')->get(),
             'creditValues' => $creditValues,
             'tagNames' => $article->tags->pluck('name')->implode(', '),
+            'returnStatus' => $returnStatus,
         ]);
     }
 
@@ -69,7 +115,8 @@ class StaffArticleController extends Controller
             $request->file('featured_image')
         );
 
-        return redirect()->route('staff.articles.edit', $article)->with('status', 'Your story has been updated.');
+        return redirect()->route('staff.articles.edit', ['article' => $article, 'status' => $article->status])
+            ->with('status', 'Your story has been updated.');
     }
 
     public function destroy(Request $request, Article $article): RedirectResponse

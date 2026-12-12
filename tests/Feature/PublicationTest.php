@@ -7,6 +7,7 @@ use App\Models\Section;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -179,7 +180,7 @@ class PublicationTest extends TestCase
                 ]);
 
             $article = Article::where('slug', $slug)->firstOrFail();
-            $response->assertRedirect(route('staff.articles.edit', $article));
+            $response->assertRedirect(route('staff.articles.edit', ['article' => $article, 'status' => 'published']));
             $this->assertDatabaseHas('articles', [
                 'slug' => $slug,
                 'status' => 'published',
@@ -251,7 +252,7 @@ class PublicationTest extends TestCase
                 'status' => 'published',
                 'tags' => 'campus, student life, CAMPUS',
             ])
-            ->assertRedirect(route('staff.articles.edit', 1));
+            ->assertRedirect(route('staff.articles.edit', ['article' => 1, 'status' => 'published']));
 
         $this->assertDatabaseHas('articles', [
             'slug' => 'a-story-from-the-newsroom',
@@ -271,5 +272,147 @@ class PublicationTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['Home', 'Campus News', 'Features', 'Opinions', 'Sports', 'Literary', 'Comics'], false)
             ->assertDontSee('Arts & Culture');
+    }
+
+    public function test_staff_login_icon_opens_a_modal_with_the_existing_sign_in_form(): void
+    {
+        $this->seed();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('data-login-modal-trigger', false)
+            ->assertSee('<dialog class="login-dialog" id="staff-login-dialog"', false)
+            ->assertSee('action="'.route('login.store').'"', false)
+            ->assertSee('name="email"', false)
+            ->assertSee('name="password"', false)
+            ->assertSee('data-login-modal-close', false);
+    }
+
+    public function test_failed_modal_sign_in_reopens_with_the_validation_error(): void
+    {
+        $this->seed();
+
+        $this->from(route('home'))
+            ->post(route('login.store'), [
+                'email' => 'staff@example.com',
+                'password' => 'incorrect-password',
+            ])
+            ->assertRedirect(route('home'))
+            ->assertSessionHasErrors('email');
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('data-open-on-load', false)
+            ->assertSee('Those credentials do not match our records.');
+    }
+
+    public function test_staff_dashboard_shows_published_story_overview(): void
+    {
+        $this->seed();
+        $staff = User::create([
+            'name' => 'Newsroom Moderator',
+            'email' => 'newsroom-moderator@example.com',
+            'password' => 'a-unique-password',
+            'role' => 'moderator',
+        ]);
+        $section = Section::where('slug', 'campus-news')->firstOrFail();
+        Article::create([
+            'author_id' => $staff->id,
+            'section_id' => $section->id,
+            'status' => 'published',
+            'title' => 'The latest campus story',
+            'slug' => 'latest-campus-story',
+            'body' => 'A published campus story with enough words to appear in the newsroom.',
+            'published_at' => now(),
+        ]);
+
+        $this->actingAs($staff)
+            ->get(route('staff.dashboard'))
+            ->assertOk()
+            ->assertSee('Good day, Newsroom Moderator.')
+            ->assertSee('Published stories')
+            ->assertSee('The latest campus story')
+            ->assertSee(route('staff.posts.index'), false)
+            ->assertSee(route('staff.settings.edit'), false);
+    }
+
+    public function test_staff_posts_page_lists_only_live_published_stories_and_can_search(): void
+    {
+        $this->seed();
+        $staff = User::create([
+            'name' => 'Posts Moderator',
+            'email' => 'posts-moderator@example.com',
+            'password' => 'a-unique-password',
+            'role' => 'moderator',
+        ]);
+        $section = Section::where('slug', 'campus-news')->firstOrFail();
+        foreach ([
+            ['Live campus report', 'published', now()->subHour()],
+            ['Story awaiting review', 'review', null],
+            ['Unpublished draft report', 'draft', null],
+            ['Scheduled future report', 'published', now()->addDay()],
+        ] as [$title, $status, $publishedAt]) {
+            Article::create([
+                'author_id' => $staff->id,
+                'section_id' => $section->id,
+                'status' => $status,
+                'title' => $title,
+                'slug' => Str::slug($title),
+                'body' => 'A campus report with enough content for the staff publication workflow.',
+                'published_at' => $publishedAt,
+            ]);
+        }
+
+        $this->actingAs($staff)
+            ->get(route('staff.posts.index'))
+            ->assertOk()
+            ->assertSee('Live campus report')
+            ->assertDontSee('Unpublished draft report')
+            ->assertDontSee('Scheduled future report');
+
+        $this->get(route('staff.posts.index', ['status' => 'review']))
+            ->assertOk()
+            ->assertSee('Story awaiting review')
+            ->assertDontSee('Live campus report');
+
+        $this->get(route('staff.posts.index', ['status' => 'draft']))
+            ->assertOk()
+            ->assertSee('Unpublished draft report')
+            ->assertDontSee('Story awaiting review');
+
+        $this->get(route('staff.posts.index', ['q' => 'Live campus']))
+            ->assertOk()
+            ->assertSee('Live campus report')
+            ->assertDontSee('Nothing published yet');
+    }
+
+    public function test_staff_can_update_profile_and_change_password_in_settings(): void
+    {
+        $this->seed();
+        $staff = User::create([
+            'name' => 'Settings Moderator',
+            'email' => 'settings-moderator@example.com',
+            'password' => 'old-secure-password',
+            'role' => 'moderator',
+        ]);
+
+        $this->actingAs($staff)
+            ->get(route('staff.settings.edit'))
+            ->assertOk()
+            ->assertSee('Account settings')
+            ->assertSee('settings-moderator@example.com');
+
+        $this->put(route('staff.settings.update'), [
+            'name' => 'Updated Moderator',
+            'current_password' => 'old-secure-password',
+            'new_password' => 'new-secure-password-2026',
+            'new_password_confirmation' => 'new-secure-password-2026',
+        ])
+            ->assertRedirect(route('staff.settings.edit'))
+            ->assertSessionHas('status');
+
+        $staff->refresh();
+        $this->assertSame('Updated Moderator', $staff->name);
+        $this->assertTrue(Hash::check('new-secure-password-2026', $staff->password));
     }
 }

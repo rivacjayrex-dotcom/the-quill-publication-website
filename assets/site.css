@@ -119,13 +119,6 @@ a {
   display: flex;
   align-items: center;
 }
-.utility-inner {
-  display: flex;
-  min-height: 38px;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 22px;
-}
 .site-utilities {
   border-top: 1px solid var(--line);
   background: var(--paper);
@@ -134,8 +127,14 @@ a {
   min-height: 52px;
 }
 .nav-links {
+  flex: 1 1 auto;
+  min-width: 0;
   gap: clamp(14px, 2.4vw, 29px);
-  overflow: auto;
+  overflow-x: auto;
+}
+.nav-search {
+  flex: 0 0 auto;
+  margin-left: 22px;
 }
 .nav-links a,
 .staff-link {
@@ -172,8 +171,16 @@ a {
   cursor: pointer;
 }
 .staff-link {
+  display: flex;
+  align-items: center;
   padding-left: 18px;
   border-left: 1px solid var(--line);
+}
+.staff-link svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  color: #334d5e;
 }
 
 .hero {
@@ -189,7 +196,7 @@ a {
   position: relative;
   z-index: 1;
   max-width: 510px;
-  padding-bottom: 12px;
+  padding-bottom: 10px;
 }
 .eyebrow {
   color: var(--navy);
@@ -859,6 +866,51 @@ a {
   color: var(--danger);
   font-size: 11px;
 }
+.login-dialog {
+  width: min(440px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100% - 32px);
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: var(--ink);
+}
+.login-dialog::backdrop {
+  background: rgb(16 43 64 / 62%);
+  backdrop-filter: blur(3px);
+}
+.login-dialog-card {
+  position: relative;
+  padding: 38px;
+  border: 1px solid var(--line);
+  background: var(--white);
+}
+.login-dialog-card h2 {
+  margin: 0;
+  font-size: 28px;
+}
+.login-dialog-intro {
+  margin: 8px 0 18px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.login-dialog-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 25px;
+  cursor: pointer;
+}
+.login-dialog-close:hover {
+  color: var(--ink);
+}
 .flash {
   margin-top: 16px;
   padding: 12px 16px;
@@ -1190,21 +1242,28 @@ a {
     height: 88px;
   }
   .nav-inner {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
     padding-top: 10px;
     padding-bottom: 9px;
   }
   .nav-links {
-    padding-bottom: 8px;
+    order: 1;
+    flex: 1 0 100%;
+    padding-top: 8px;
   }
   .nav-search {
-    flex: 1;
+    order: 2;
+    flex: 0 1 250px;
     max-width: 250px;
+    margin-right: 0;
+    margin-left: auto;
   }
   .nav-search input {
     width: 100%;
   }
   .staff-link {
+    order: 3;
     padding-left: 12px;
   }
   .hero {
@@ -1339,6 +1398,9 @@ a {
   }
   .login-card {
     padding: 28px 23px;
+  }
+  .login-dialog-card {
+    padding: 34px 23px 26px;
   }
   .staff-page {
     padding-top: 38px;
